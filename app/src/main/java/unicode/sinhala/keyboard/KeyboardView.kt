@@ -55,6 +55,8 @@ class KeyboardView(
         fun numberClick(tag: String)
         fun functionClick(type: Function)
         fun specialClick(tag: String)
+        fun pasteLiteral(text: String)
+        fun onClipboardHistoryChanged()
     }
 
     interface SwipeListener {
@@ -117,10 +119,7 @@ class KeyboardView(
             val timeSinceLastDown = currentTimeMillis - lastBackspaceDownTime
             delay(
                 when {
-                    timeSinceLastDown > 5000 -> 4L
-                    timeSinceLastDown > 4000 -> 8L
-                    timeSinceLastDown > 3000 -> 16L
-                    timeSinceLastDown > 2000 -> 32L
+                    timeSinceLastDown > 2000 -> 50L
                     timeSinceLastDown > 1000 -> 64L
                     timeSinceLastDown > 500 -> 128L
                     else -> 500L
@@ -474,7 +473,7 @@ class KeyboardView(
             val localClipboardAdapter = ClipboardAdapter(
                 onItemClick = { item ->
                     if (ClipboardHistoryManager.getItems(context).any { it.id == item.id }) {
-                        clickListener.specialClick(item.text)
+                        clickListener.pasteLiteral(item.text)
                         toggleClipboardView(false)
                     } else refreshClipboardList()
                 },
@@ -484,6 +483,7 @@ class KeyboardView(
                 },
                 onDeleteClick = { item ->
                     ClipboardHistoryManager.deleteItem(context, item.id)
+                    clickListener.onClipboardHistoryChanged()
                     refreshClipboardList()
                 }
             )
@@ -497,11 +497,13 @@ class KeyboardView(
 
             binding.clipboardView.switchClipboardToggle.setOnCheckedChangeListener { _, isChecked ->
                 ClipboardHistoryManager.setEnabled(context, isChecked)
+                clickListener.onClipboardHistoryChanged()
                 refreshClipboardList()
             }
 
             binding.clipboardView.btnClearAll.setOnClickListener {
                 ClipboardHistoryManager.clearAll(context)
+                clickListener.onClipboardHistoryChanged()
                 refreshClipboardList()
             }
 
@@ -806,6 +808,7 @@ class KeyboardView(
             } else {
                 "Copied text will show up here"
             }
+            clipboardAdapter?.submitList(emptyList())
             binding.clipboardView.clipboardRecycler.visibility = GONE
         } else {
             binding.clipboardView.tvEmptyClipboard.visibility = GONE
@@ -971,6 +974,7 @@ class KeyboardView(
 
     override fun onDetachedFromWindow() {
         stopBackspaceRepeat()
+        removeCallbacks(clipboardRefresh)
         setVoiceListening(false)
         super.onDetachedFromWindow()
     }

@@ -109,11 +109,10 @@ class FoxOneTapController(
                     row.text = "$flag Draft changed; tap again"
                     return@launch
                 }
-                editor.beginBatchEdit()
-                try {
-                    if (selected == null) editor.deleteSurroundingText(original.length, 0)
-                    editor.commitText(translated, 1)
-                } finally { editor.endBatchEdit() }
+                if (!FoxSafeEditor.replace(editor, original, translated, selected != null)) {
+                    row.text = "$flag Editor rejected replacement"
+                    return@launch
+                }
                 val elapsed = (SystemClock.elapsedRealtime() - startedMs) / 1000.0
                 row.text = "$flag ✓ %.1fs".format(java.util.Locale.US, elapsed)
             } catch (e: CancellationException) {

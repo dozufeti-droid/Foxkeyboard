@@ -18,6 +18,7 @@ class TopBarController(
     private val scroll: HorizontalScrollView? = suggestionContainer?.findViewById(R.id.fox_suggestion_scroll)
     private val words: ViewGroup? = suggestionContainer?.findViewById(R.id.fox_suggestion_words)
     private var lastWords: List<String> = emptyList()
+    private var clipGeneration = 0
 
     private fun pinTools() {
         suggestionContainer?.visibility = View.VISIBLE
@@ -38,7 +39,7 @@ class TopBarController(
 
     fun showNormal() {
         pinTools()
-        chip?.visibility = View.GONE
+        hideClipboardSuggestion()
         clearWords()
     }
 
@@ -47,18 +48,23 @@ class TopBarController(
         if (text.isBlank()) return
         clearWords()
         chip?.let { view ->
-            view.text = "Paste: ${text.replace("\n", " ")}"
+            val generation = ++clipGeneration
+            view.text = "Paste: ${text.take(160).replace("\n", " ")}"
             view.visibility = View.VISIBLE
             view.setOnClickListener {
-                onClick(text)
-                view.visibility = View.GONE
+                if (generation == clipGeneration) onClick(text)
+                hideClipboardSuggestion()
             }
+            view.postDelayed({ if (generation == clipGeneration) hideClipboardSuggestion() }, 60_000L)
         }
     }
 
     fun hideClipboardSuggestion() {
         pinTools()
+        clipGeneration++
         chip?.visibility = View.GONE
+        chip?.text = ""
+        chip?.setOnClickListener(null)
     }
 
     fun showSuggestions(suggestions: List<String>, suggestionTextViews: List<TextView>, onClick: (String) -> Unit) {
@@ -68,7 +74,7 @@ class TopBarController(
             clearWords()
             return
         }
-        chip?.visibility = View.GONE
+        hideClipboardSuggestion()
         scroll?.visibility = View.VISIBLE
         if (lastWords != visibleWords) {
             scroll?.scrollTo(0, 0)

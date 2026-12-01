@@ -1,0 +1,57 @@
+package unicode.sinhala.keyboard
+
+import android.view.inputmethod.ExtractedTextRequest
+import android.view.inputmethod.InputConnection
+
+/** Never delete a draft before its replacement has been accepted by the editor. */
+internal object FoxSafeEditor {
+    private fun snapshot(ic: InputConnection) = ic.getExtractedText(
+        ExtractedTextRequest().apply { hintMaxChars = 100_000 }, 0)
+
+    fun replace(ic: InputConnection, original: String, replacement: String, selected: Boolean): Boolean {
+        if (original.isEmpty() || replacement.isEmpty()) return false
+        return try {
+            if (!ic.finishComposingText()) return false
+            if (selected) {
+                if (ic.getSelectedText(0)?.toString() != original) return false
+                return ic.commitText(replacement, 1)
+            }
+            if (!ic.getSelectedText(0).isNullOrEmpty()) return false
+            val snap = snapshot(ic) ?: return false
+            val text = snap.text?.toString() ?: return false
+            val end = snap.selectionEnd
+            val start = end - original.length
+            if (snap.partialStartOffset != -1 || snap.selectionStart != end ||
+                start < 0 || end > text.length || text.substring(start, end) != original ||
+                ic.getTextBeforeCursor(original.length, 0)?.toString() != original) return false
+            val absoluteEnd = snap.startOffset + end
+            ic.beginBatchEdit()
+            try {
+                if (!ic.setSelection(snap.startOffset + start, absoluteEnd)) return false
+                if (ic.getSelectedText(0)?.toString() != original) {
+                    ic.setSelection(absoluteEnd, absoluteEnd)
+                    return false
+                }
+                val accepted = ic.commitText(replacement, 1)
+                if (!accepted) ic.setSelection(absoluteEnd, absoluteEnd)
+                accepted
+            } finally { ic.endBatchEdit() }
+        } catch (_: Exception) { false }
+    }
+
+    fun moveCursor(ic: InputConnection, right: Boolean): Boolean {
+        return try {
+            val snap = snapshot(ic) ?: return false
+            val text = snap.text?.toString() ?: return false
+            val pos = if (right) maxOf(snap.selectionStart, snap.selectionEnd) else minOf(snap.selectionStart, snap.selectionEnd)
+            if (snap.partialStartOffset != -1 || pos !in 0..text.length) return false
+            val next = if (snap.selectionStart != snap.selectionEnd) pos else when {
+                right && pos < text.length -> text.offsetByCodePoints(pos, 1)
+                !right && pos > 0 -> text.offsetByCodePoints(pos, -1)
+                else -> pos
+            }
+            val target = snap.startOffset + next
+            ic.setSelection(target, target)
+        } catch (_: Exception) { false }
+    }
+}

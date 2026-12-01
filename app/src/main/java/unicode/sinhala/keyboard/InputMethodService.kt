@@ -28,6 +28,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
 import unicode.sinhala.com.R
 import unicode.sinhala.keyboard.Maps.keyLabelsLettersEnglish
 import unicode.sinhala.keyboard.Maps.keyLabelsLettersEnglishShifted
@@ -63,6 +66,8 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
     KeyboardView.ClickListener, KeyboardView.SwipeListener, LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
 
     private lateinit var keyboardView: KeyboardView
+    private var keyboardReady = false
+    private var suggestionJob: Job? = null
     private lateinit var keyboardLayout: KeyboardLayout
 
     private var caps = false
@@ -77,7 +82,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
     private var tComposing = ""
 
 
-    private val serviceJob = Job()
+    private val serviceJob = SupervisorJob()
     private val serviceScope = CoroutineScope(Dispatchers.Main + serviceJob)
     // One-tap English/Korean replacement + copied-message Sinhala translation.
     // Existing keyboard UI, voice and AI providers are not replaced.
@@ -149,11 +154,13 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
             .getString("language", null)?.takeIf { it in listOf("si-LK", "en-US", "ko-KR") }
         EmojiData.loadRecentEmojis(this)
         registerClipboardListener()
-        ClipboardHistoryManager.getItems(this)
+        serviceScope.launch(Dispatchers.IO) { runCatching { ClipboardHistoryManager.getItems(this@InputMethodService) } }
     }
 
 
     override fun onDestroy() {
+        if (::keyboardView.isInitialized) keyboardView.stopBackspaceRepeat()
+        suggestionJob?.cancel()
         finishFoxVoiceRecognition()
         unregisterClipboardListener()
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
@@ -189,21 +196,38 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
     }
 
     private fun onClipboardChanged() {
-        if (!ClipboardHistoryManager.isEnabled(this)) return
-        val clipData = clipboardManager?.primaryClip ?: return
-        if (clipData.itemCount > 0) {
-            val text = clipData.getItemAt(0).coerceToText(this)?.toString()
-            if (!text.isNullOrBlank()) {
-                val newClip = ClipboardHistoryManager.addClip(this, text)
-                if (newClip != null) {
-                    showClipboardChip(newClip.text)
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            Handler(Looper.getMainLooper()).post { onClipboardChanged() }
+            return
+        }
+        try {
+            if (!ClipboardHistoryManager.isEnabled(this)) return
+            val clipData = clipboardManager?.primaryClip ?: return
+            val sensitive = clipData.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true
+            val info = currentInputEditorInfo
+            val type = info?.inputType ?: 0
+            val variation = type and InputType.TYPE_MASK_VARIATION
+            val cls = type and InputType.TYPE_MASK_CLASS
+            val privateField = (cls == InputType.TYPE_CLASS_TEXT && variation in setOf(
+                InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+                InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)) ||
+                (cls == InputType.TYPE_CLASS_NUMBER && variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD) ||
+                (info != null && (info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0)
+            if (sensitive || privateField) { topBarController?.hideClipboardSuggestion(); return }
+            if (clipData.itemCount > 0) {
+                val text = clipData.getItemAt(0).text?.toString() ?: return
+                if (text.isNotBlank()) {
+                    val newClip = ClipboardHistoryManager.addClip(this, text)
+                    if (newClip != null) showClipboardChip(newClip.text)
+                    else Toast.makeText(this, "Clipboard history limit reached", Toast.LENGTH_SHORT).show()
                 }
             }
-        }
+        } catch (e: Exception) { Log.w("IME", "Clipboard unavailable", e) }
     }
 
     private fun checkAndShowRecentClipboardChip() {
-        val recent = ClipboardHistoryManager.getLatestClipIfRecent(this, 60_000L)
+        if (!keyboardReady) return
+        val recent = runCatching { ClipboardHistoryManager.getLatestClipIfRecent(this, 60_000L) }.getOrNull()
         if (recent != null) {
             showClipboardChip(recent.text)
         } else {
@@ -340,8 +364,23 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
 
     private fun showClipboardChip(text: String) {
         topBarController?.showClipboardSuggestion(text) { pastedText ->
-            specialClick(pastedText)
+            if (ClipboardHistoryManager.getItems(this).any { it.text == pastedText }) pasteLiteral(pastedText)
         }
+    }
+
+    override fun onClipboardHistoryChanged() {
+        topBarController?.hideClipboardSuggestion()
+    }
+
+    override fun pasteLiteral(text: String) {
+        if (!keyboardReady || text.isEmpty()) return
+        wmTranslatePanel?.let { it.appendInput(text); return }
+        foxPhonetic.reset()
+        suggestionJob?.cancel()
+        try {
+            currentInputConnection?.commitText(text, 1)
+            checkAutoUnshift()
+        } catch (e: Exception) { Log.w("IME", "Paste unavailable", e) }
     }
 
     private fun commitWijesekaraChar(char: String) {
@@ -378,7 +417,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
 
     override fun onCreateInputView(): View {
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
-        if (::keyboardView.isInitialized) return keyboardView
+        if (keyboardReady && ::keyboardView.isInitialized) return keyboardView
 
         try {
             keyboardView = KeyboardView(
@@ -439,8 +478,11 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
                 true
             }
 
+            keyboardReady = true
             return keyboardView
         } catch (t: Throwable) {
+            keyboardReady = false
+            topBarController = null
             Log.e("IME", "Keyboard view creation failed, providing safe fallback view", t)
 
             // Provide a safe, minimal fallback view so IME does not crash.
@@ -495,7 +537,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         aiSinhalaJob?.cancel()
         aiSinhalaSource = null
         aiSinhalaResult = null
-        if (::keyboardView.isInitialized) {
+        if (keyboardReady) {
             keyboardView.aiSinhalaPanelView.visibility = View.GONE
             keyboardView.aiSinhalaButtonView.text = "🇱🇰 Sinhala"
         }
@@ -503,7 +545,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         aiTranslationJob?.cancel()
         aiTranslationSource = null
         aiTranslationEnglish = null
-        if (::keyboardView.isInitialized) {
+        if (keyboardReady) {
             keyboardView.aiEnglishView.text = "🇬🇧 English"
             keyboardView.aiKoreanView.text = "🇰🇷 Korean"
         }
@@ -511,9 +553,10 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
          Log.d("IME", "onStartInputView called restarting=$restarting info=")
 
          val desired = Prefs.getSelectedLayout(this)
-         if (!::keyboardView.isInitialized) {
-
-             onCreateInputView()
+         if (!keyboardReady) {
+             val view = onCreateInputView()
+             setInputView(view)
+             if (!keyboardReady) return
          }
 
 
@@ -553,6 +596,15 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
     }
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+        if (::keyboardView.isInitialized) keyboardView.stopBackspaceRepeat()
+        suggestionJob?.cancel()
+        foxOneTapController.cancel()
+        aiTranslationJob?.cancel()
+        aiSinhalaJob?.cancel()
+        aiTranslationSource = null
+        aiTranslationEnglish = null
+        aiSinhalaSource = null
+        aiSinhalaResult = null
         // Never dictate into another field after focus changes.
         if (foxVoiceListening) finishFoxVoiceRecognition()
         super.onStartInput(attribute, restarting)
@@ -579,6 +631,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        suggestionJob?.cancel()
         if (::keyboardView.isInitialized) keyboardView.stopBackspaceRepeat()
         finishFoxVoiceRecognition()
         closeWmTranslationTool()
@@ -588,7 +641,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         aiSinhalaJob?.cancel()
         aiSinhalaSource = null
         aiSinhalaResult = null
-        if (::keyboardView.isInitialized) {
+        if (keyboardReady) {
             keyboardView.aiSinhalaPanelView.visibility = View.GONE
         }
 
@@ -643,33 +696,38 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
             Character.isLetter(ch) || category == Character.NON_SPACING_MARK.toInt() ||
                 category == Character.COMBINING_SPACING_MARK.toInt()
         }
-        if (word.isNotBlank()) suggestionEngine?.recordTypedWord(word)
+        if (word.isNotBlank()) serviceScope.launch(Dispatchers.IO) { runCatching { suggestionEngine?.recordTypedWord(word) } }
     }
 
-    // Helper to request suggestions for a token
+    // Local dictionary work must not block the IME's main thread.
     private fun requestSuggestionsForToken(token: String) {
-        // Do not auto-hide suggestions once opened. Only disable suggestions for password fields or when disabled in prefs.
-        if (!suggestionsEnabled || !foxCanLearnFromEditor()) {
+        suggestionJob?.cancel()
+        val editor = currentInputConnection
+        val info = currentInputEditorInfo
+        if (!suggestionsEnabled || !foxCanLearnFromEditor() || editor == null || info == null || token.isBlank()) {
             topBarController?.showNormal()
             return
         }
-        // Do not auto-hide suggestions on idle - only hide on explicit actions (space/action)
-        debouncer?.onTyping(token, onTypingImmediate = { t ->
-            // Pure local lookup (<=500 words): avoid scheduling a coroutine per keypress.
+        suggestionJob = serviceScope.launch {
             try {
-                val sList = suggestionEngine?.suggest(Normalizer.normalize(t, Normalizer.Form.NFC), 8) ?: emptyList<String>()
-                if (sList.isNotEmpty()) {
-                    topBarController?.showSuggestions(sList, suggestionTextViews) { suggestion ->
-                        onSuggestionClicked(suggestion)
-                    }
-                } else {
-                    // Never leave an unrelated/stale dictionary suggestion visible.
-                    topBarController?.showNormal()
+                val words = withContext(Dispatchers.IO) {
+                    suggestionEngine?.suggest(Normalizer.normalize(token, Normalizer.Form.NFC), 8).orEmpty()
                 }
-            } catch (_: Exception) {
-                topBarController?.showNormal()
+                if (!isInputViewShown || currentInputEditorInfo !== info || currentInputConnection !== editor ||
+                    !foxCanLearnFromEditor()) return@launch
+                val current = editor.getTextBeforeCursor(50, 0)?.toString()?.takeLastWhile { !it.isWhitespace() }
+                if (current != token) return@launch
+                val display = if (keyboardLayout == KeyboardLayout.ENGLISH)
+                    words.map { FoxEnglishSentenceCase.matchPrefixCase(token, it) } else words
+                if (display.isEmpty()) topBarController?.showNormal()
+                else topBarController?.showSuggestions(display, suggestionTextViews) { suggestion ->
+                    onSuggestionClicked(suggestion)
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) {
+                if (currentInputEditorInfo === info && currentInputConnection === editor) topBarController?.showNormal()
             }
-        }, onIdle = null)
+        }
     }
 
     override fun letterOrSymbolClick(tag: String) {
@@ -678,8 +736,9 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
             vibrate()
             return
         }
+        if (!keyboardReady || currentInputConnection == null) return
         if (keyboardLayout != KeyboardLayout.SINGLISH || keyboardSymbolsActive) foxPhonetic.reset()
-        when {
+        try { when {
             keyboardLayout == KeyboardLayout.SINGLISH && !keyboardSymbolsActive -> {
                 singlishInput(tag)
             }
@@ -696,6 +755,10 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
                 } else tag
                 currentInputConnection?.commitText(output, 1)
             }
+        } } catch (e: Exception) {
+            foxPhonetic.reset()
+            Log.w("IME", "Editor unavailable during typing", e)
+            return
         }
 
         vibrate()
@@ -884,7 +947,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
                     val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                         ?.firstOrNull()?.trim().orEmpty()
                     if (spoken.isNotBlank() && foxCanDictate()) {
-                        currentInputConnection?.commitText("$spoken ", 1)
+                        runCatching { currentInputConnection?.commitText("$spoken ", 1) }
                     }
                     foxVoiceFailures = 0
                     scheduleFoxVoiceRound(session, 420L)
@@ -991,14 +1054,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
                     }
                     if (!stillOriginal) false
                     else {
-                        editor.beginBatchEdit()
-                        try {
-                            if (selected == null) editor.deleteSurroundingText(original.length, 0)
-                            editor.commitText(translated, 1)
-                        } finally {
-                            editor.endBatchEdit()
-                        }
-                        true
+                        FoxSafeEditor.replace(editor, original, translated, selected != null)
                     }
                 }
             },
@@ -1009,8 +1065,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
                     editor.getSelectedText(0)?.isNotEmpty() == true) {
                     false
                 } else {
-                    editor.commitText(translated, 1)
-                    true
+                    runCatching { editor.commitText(translated, 1) }.getOrDefault(false)
                 }
             },
             onClose = { closeWmTranslationTool() }
@@ -1109,14 +1164,9 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
                         return@launch
                     }
                 }
-                active.beginBatchEdit()
-                try {
-                    if (selectedText == null) {
-                        active.deleteSurroundingText(sourceText.length, 0)
-                    }
-                    active.commitText(result, 1)
-                } finally {
-                    active.endBatchEdit()
+                if (!FoxSafeEditor.replace(active, sourceText, result, selectedText != null)) {
+                    row.text = "$flag Editor rejected replacement"
+                    return@launch
                 }
                 row.text = "$flag ${result.take(75)}"
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -1178,15 +1228,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
             }
         }
 
-        ic.beginBatchEdit()
-        try {
-            if (!selectionMatches) {
-                ic.deleteSurroundingText(source.length, 0)
-            }
-            ic.commitText(translated, 1)
-        } finally {
-            ic.endBatchEdit()
-        }
+        if (!FoxSafeEditor.replace(ic, if (selectionMatches) selected ?: source else source, translated, selectionMatches)) return
 
         aiTranslationSource = null
         aiTranslationEnglish = null
@@ -1315,7 +1357,8 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
 
     // Automatic English sentence case follows the current editor and cursor.
     private fun syncEnglishAutoCaps(render: Boolean = true) {
-        if (!::keyboardLayout.isInitialized || !::keyboardView.isInitialized ||
+        if (Looper.myLooper() != Looper.getMainLooper() ||
+            !::keyboardLayout.isInitialized || !::keyboardView.isInitialized ||
             keyboardLayout != KeyboardLayout.ENGLISH || keyboardSymbolsActive ||
             wmTranslatePanel != null || shift || englishManualShift) return
 
@@ -1336,8 +1379,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
                 val before = runCatching { ic.getTextBeforeCursor(256, 0)?.toString() }.getOrNull()
                 val mode = android.text.TextUtils.CAP_MODE_SENTENCES
                 if (before != null) {
-                    FoxEnglishSentenceCase.needsCapital(before) ||
-                        (android.text.TextUtils.getCapsMode(before, before.length, mode) and mode) != 0
+                    FoxEnglishSentenceCase.needsCapital(before)
                 } else {
                     runCatching { (ic.getCursorCapsMode(mode) and mode) != 0 }.getOrDefault(false)
                 }
@@ -1388,31 +1430,19 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
 
     private fun onSuggestionClicked(suggestion: String) {
         foxPhonetic.reset()
+        suggestionJob?.cancel()
         val ic = currentInputConnection ?: return
-        // Replace current token with suggestion
-        val before = ic.getTextBeforeCursor(100, 0)?.toString() ?: ""
-        val after = ic.getTextAfterCursor(100, 0)?.toString() ?: ""
-        val tokenStart = before.lastIndexOfAny(charArrayOf(' ', '\n', '\t')).let { if (it < 0) 0 else it + 1 }
-        val token = before.substring(tokenStart)
-        // delete token
-        for (i in 0 until token.codePointCount(0, token.length)) {
-            ic.deleteSurroundingTextInCodePoints(1, 0)
-        }
-        // commit suggestion
-        ic.commitText(suggestion, 1)
-        if (keyboardLayout == KeyboardLayout.ENGLISH && !keyboardSymbolsActive) checkAutoUnshift()
-        // append a space? Do not append automatically — keep behavior stable
-
-        // DKEY_TENK2026: never learn in private fields or when opted out.
-        if (foxShouldLearnFromEditor()) {
-            serviceScope.launch {
-                val lang = LanguageDetector.detectLanguage(suggestion)
-                suggestionEngine?.recordAccepted(suggestion, lang)
+        try {
+            val token = ic.getTextBeforeCursor(100, 0)?.toString()?.takeLastWhile { !it.isWhitespace() }.orEmpty()
+            if (token.isEmpty() || !suggestion.startsWith(token, ignoreCase = true)) return
+            val output = if (keyboardLayout == KeyboardLayout.ENGLISH)
+                FoxEnglishSentenceCase.matchPrefixCase(token, suggestion) else suggestion
+            if (!FoxSafeEditor.replace(ic, token, output, false)) return
+            if (keyboardLayout == KeyboardLayout.ENGLISH && !keyboardSymbolsActive) checkAutoUnshift()
+            if (foxShouldLearnFromEditor()) serviceScope.launch(Dispatchers.IO) {
+                runCatching { suggestionEngine?.recordAccepted(output, LanguageDetector.detectLanguage(output)) }
             }
-        }
-
-        // Do NOT hide suggestions here; per user request keep suggestion bar open until explicit Action or Space is pressed.
-        // Resetting debounce is optional; keep it running so suggestions update if user continues typing.
+        } catch (e: Exception) { Log.w("IME", "Suggestion replacement unavailable", e) }
     }
 
     private var lastChar: CHAR? = null
@@ -1426,7 +1456,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
     private val foxPhonetic = FoxPhoneticComposer()
 
     private fun hasPositionChanged(): Boolean =
-        currentInputConnection.getTextBeforeCursor(5, 0)?.toString() != positionFlag
+        currentInputConnection?.getTextBeforeCursor(5, 0)?.toString() != positionFlag
 
     // Apply the minimum changed Unicode suffix in one editor batch.
     // The compositor never touches selection/clipboard/translation services.
@@ -1860,7 +1890,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
 
         lastChar = tLastChar ?: tLastLetter ?: singlishChar
         lastLetter = tLastLetter ?: singlishChar
-        positionFlag = currentInputConnection.getTextBeforeCursor(5, 0)?.toString() ?: ""
+        positionFlag = currentInputConnection?.getTextBeforeCursor(5, 0)?.toString() ?: ""
 
 
     }
@@ -1930,9 +1960,11 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
                 return
             }
         }
+        if (!keyboardReady) return
+        if (type != Function.SHIFT) suggestionJob?.cancel()
         val ic = currentInputConnection
         // Delete one visible Sinhala unit directly; never reverse the roman key history.
-        if (type == Function.BACKSPACE && keyboardLayout == KeyboardLayout.SINGLISH &&
+        try { if (type == Function.BACKSPACE && keyboardLayout == KeyboardLayout.SINGLISH &&
             !keyboardSymbolsActive && ic != null &&
             ic.getSelectedText(0)?.isNotEmpty() != true) {
             val before = ic.getTextBeforeCursor(256, 0)?.toString().orEmpty()
@@ -1948,6 +1980,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
                 return
             }
         }
+        } catch (e: Exception) { foxPhonetic.reset(); Log.w("IME", "Sinhala delete unavailable", e); return }
         if (type != Function.SHIFT) foxPhonetic.reset()
         when (type) {
             Function.ACTION -> {
@@ -2087,7 +2120,10 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
             return
         }
         foxPhonetic.reset()
-        if (tag == " " || tag == "32") rememberFoxCompletedWord()
+        if (tag == " " || tag == "32") {
+            suggestionJob?.cancel()
+            runCatching { rememberFoxCompletedWord() }
+        }
         val ic = currentInputConnection
         if (ic != null) {
             try {
@@ -2154,8 +2190,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         val ic = currentInputConnection
         if (ic != null) {
             try {
-                val newCursorPosition = (ic.getTextBeforeCursor(100, 0)?.length ?: 0) + 1
-                ic.setSelection(newCursorPosition, newCursorPosition)
+                FoxSafeEditor.moveCursor(ic, true)
             } catch (t: Throwable) {
                 Log.e("IME", "moveRight failed", t)
             }
@@ -2169,10 +2204,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         val ic = currentInputConnection
         if (ic != null) {
             try {
-                val currentCursorPosition = ic.getTextBeforeCursor(100, 0)?.length ?: 0
-                if (currentCursorPosition > 0) {
-                    ic.setSelection(currentCursorPosition - 1, currentCursorPosition - 1)
-                }
+                FoxSafeEditor.moveCursor(ic, false)
             } catch (t: Throwable) {
                 Log.e("IME", "moveLeft failed", t)
             }
@@ -2222,6 +2254,8 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
      }
 
     private fun updateKeyboard() {
+        if (!::keyboardView.isInitialized || !::keyboardLayout.isInitialized) return
+        if (Looper.myLooper() != Looper.getMainLooper()) return
         syncEnglishAutoCaps(render = false)
         if (::keyboardView.isInitialized) refreshFoxVoiceBadge()
         keyboardView.configureReferenceFace(keyboardLayout, keyboardSymbolsActive, symbolSecondPage)
