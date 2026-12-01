@@ -129,7 +129,12 @@ class KeyboardView(
             clickListener.functionClick(Function.BACKSPACE)
         }
     }
-    private lateinit var backspaceRepeaterJob: Job
+    private var backspaceRepeaterJob: Job? = null
+
+    fun stopBackspaceRepeat() {
+        backspaceRepeaterJob?.cancel()
+        backspaceRepeaterJob = null
+    }
 
     private var swipeStepStartX: Float = 0F
     private val swipeStepDistance: Float = resources.displayMetrics.widthPixels / 15f
@@ -391,8 +396,10 @@ class KeyboardView(
                         clickListener.functionClick(Function.BACKSPACE)
                         lastBackspaceDownTime = System.currentTimeMillis()
                         v.performClick()
+                        stopBackspaceRepeat()
+                        // Editor operations and view updates must run on Android's main thread.
                         backspaceRepeaterJob =
-                            backspaceRepeater.launchIn(CoroutineScope(Dispatchers.IO))
+                            backspaceRepeater.launchIn(CoroutineScope(Dispatchers.Main.immediate))
                     }
 
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -401,7 +408,7 @@ class KeyboardView(
                             contextThemeWrapper,
                             R.drawable.key_background
                         )
-                        backspaceRepeaterJob.cancel()
+                        stopBackspaceRepeat()
                     }
                 }
                 true
@@ -963,6 +970,7 @@ class KeyboardView(
     }
 
     override fun onDetachedFromWindow() {
+        stopBackspaceRepeat()
         setVoiceListening(false)
         super.onDetachedFromWindow()
     }

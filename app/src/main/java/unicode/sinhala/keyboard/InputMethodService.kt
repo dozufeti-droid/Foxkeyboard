@@ -579,6 +579,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        if (::keyboardView.isInitialized) keyboardView.stopBackspaceRepeat()
         finishFoxVoiceRecognition()
         closeWmTranslationTool()
         foxOneTapController.cancel()
@@ -1346,7 +1347,11 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         }
         if (caps != shouldCap) {
             caps = shouldCap
-            if (render) updateKeyboard()
+            if (render) {
+                // Only the case labels and Shift indicator changed; do not rebuild the layout.
+                keyboardView.setLetterKeys(if (caps) keyLabelsLettersEnglishShifted else keyLabelsLettersEnglish)
+                keyboardView.buttonActionShift.setImageResource(if (caps) R.drawable.ic_shift_pressed else R.drawable.ic_shift)
+            }
         }
     }
 
@@ -1910,6 +1915,11 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
 
 
     override fun functionClick(type: Function) {
+        // Defensive guard: all key actions (including repeat delete) belong on the UI thread.
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            Handler(Looper.getMainLooper()).post { functionClick(type) }
+            return
+        }
         wmTranslatePanel?.let { panel ->
             if (type == Function.BACKSPACE) {
                 panel.backspace()
