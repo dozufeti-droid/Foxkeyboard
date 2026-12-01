@@ -67,6 +67,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
 
     private var caps = false
     private var shift = false
+    private var englishManualShift = false
 
 
     private var keyboardSymbolsActive = false
@@ -553,6 +554,11 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         foxPhonetic.reset()
         // A newly focused editor must not inherit the previous symbols face.
         keyboardSymbolsActive = false
+        if (!restarting && ::keyboardLayout.isInitialized && keyboardLayout == KeyboardLayout.ENGLISH) {
+            englishManualShift = false
+            caps = false
+            shift = false
+        }
         Log.d("IME", "onStartInput called restarting=$restarting")
 
         if (currentInputConnection == null && restarting) {
@@ -1296,7 +1302,60 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         }
     }
 
+    // Automatic English sentence case follows the current editor and cursor.
+    private fun syncEnglishAutoCaps(render: Boolean = true) {
+        if (!::keyboardLayout.isInitialized || !::keyboardView.isInitialized ||
+            keyboardLayout != KeyboardLayout.ENGLISH || keyboardSymbolsActive ||
+            wmTranslatePanel != null || shift || englishManualShift) return
+
+        val type = currentInputEditorInfo?.inputType ?: 0
+        val variation = type and InputType.TYPE_MASK_VARIATION
+        val allowed = (type and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT &&
+            variation !in setOf(
+                InputType.TYPE_TEXT_VARIATION_PASSWORD,
+                InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+                InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
+                InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+                InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
+                InputType.TYPE_TEXT_VARIATION_URI,
+                InputType.TYPE_TEXT_VARIATION_FILTER
+            )
+        val shouldCap = if (!allowed) false else try {
+            val ic = currentInputConnection
+            if (ic == null) false else {
+                val mode = android.text.TextUtils.CAP_MODE_SENTENCES
+                val before = ic.getTextBeforeCursor(256, 0)
+                (ic.getCursorCapsMode(mode) and mode) != 0 ||
+                    (before != null &&
+                        (android.text.TextUtils.getCapsMode(before, before.length, mode) and mode) != 0)
+            }
+        } catch (_: Exception) {
+            false
+        }
+        if (caps != shouldCap) {
+            caps = shouldCap
+            if (render) updateKeyboard()
+        }
+    }
+
+    override fun onUpdateSelection(
+        oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int,
+        candidatesStart: Int, candidatesEnd: Int
+    ) {
+        super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd,
+            candidatesStart, candidatesEnd)
+        syncEnglishAutoCaps()
+    }
+
     private fun checkAutoUnshift() {
+        if (keyboardLayout == KeyboardLayout.ENGLISH && !keyboardSymbolsActive &&
+            wmTranslatePanel == null) {
+            if (!shift) {
+                englishManualShift = false
+                syncEnglishAutoCaps()
+            }
+            return
+        }
         if (caps && !shift) {
             caps = false
             updateKeyboard()
@@ -1323,6 +1382,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         }
         // commit suggestion
         ic.commitText(suggestion, 1)
+        if (keyboardLayout == KeyboardLayout.ENGLISH && !keyboardSymbolsActive) checkAutoUnshift()
         // append a space? Do not append automatically — keep behavior stable
 
         // DKEY_TENK2026: never learn in private fields or when opted out.
@@ -1886,6 +1946,17 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
             }
 
             Function.SHIFT -> {
+                if (keyboardLayout == KeyboardLayout.ENGLISH && !keyboardSymbolsActive &&
+                    wmTranslatePanel == null && caps && !shift && !englishManualShift) {
+                    // Tap automatic Shift to request lowercase for the next character.
+                    caps = false
+                    englishManualShift = true
+                    updateKeyboard()
+                    vibrate()
+                    return
+                }
+                if (keyboardLayout == KeyboardLayout.ENGLISH && !keyboardSymbolsActive &&
+                    wmTranslatePanel == null) englishManualShift = true
                 if (!caps) {
                     caps = true
                     shift = false
@@ -1955,9 +2026,19 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
             }
             Function.PANEL -> {
 
+                if (!keyboardSymbolsActive && keyboardLayout == KeyboardLayout.ENGLISH &&
+                    !shift && !englishManualShift) caps = false
                 keyboardSymbolsActive = !keyboardSymbolsActive
+                if (!keyboardSymbolsActive && keyboardLayout == KeyboardLayout.ENGLISH && !shift) {
+                    englishManualShift = false
+                }
                 updateKeyboard()
             }
+        }
+        if (keyboardLayout == KeyboardLayout.ENGLISH && !keyboardSymbolsActive &&
+            (type == Function.BACKSPACE || type == Function.ACTION)) {
+            if (!shift) englishManualShift = false
+            syncEnglishAutoCaps()
         }
         vibrate()
     }
@@ -2072,6 +2153,12 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
 
     private fun setKeyboardLayout(layout: KeyboardLayout) {
         foxPhonetic.reset()
+        if (::keyboardLayout.isInitialized && keyboardLayout != layout &&
+            (keyboardLayout == KeyboardLayout.ENGLISH || layout == KeyboardLayout.ENGLISH)) {
+            caps = false
+            shift = false
+            englishManualShift = false
+        }
         keyboardLayout = layout
 
 
@@ -2105,6 +2192,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
      }
 
     private fun updateKeyboard() {
+        syncEnglishAutoCaps(render = false)
         if (::keyboardView.isInitialized) refreshFoxVoiceBadge()
         // Size the number/symbol face independently of the full-size letters.
         keyboardView.setSymbolTypography(keyboardSymbolsActive)
