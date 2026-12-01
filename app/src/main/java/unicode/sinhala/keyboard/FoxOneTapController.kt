@@ -20,6 +20,7 @@ import unicode.sinhala.keyboard.ai.FoxQuickTranslator
 import unicode.sinhala.keyboard.ai.PapagoWire
 import unicode.sinhala.keyboard.ai.PapagoTranslationProvider
 import unicode.sinhala.keyboard.ai.PapagoHttpException
+import unicode.sinhala.keyboard.ai.FoxKoreanFallback
 import unicode.sinhala.keyboard.ai.SinhalaScriptException
 import unicode.sinhala.keyboard.ai.SinglishTranslationHints
 
@@ -177,11 +178,24 @@ class FoxOneTapController(
         }
         row.text = "🇰🇷 …"
         val startedMs = SystemClock.elapsedRealtime()
+        val fallbackAllowed = FoxKoreanFallback.enabled(context)
         val launched = scope.launch {
+            var usingGemini = false
             try {
-                val translated = withContext(Dispatchers.IO) {
-                    PapagoTranslationProvider.translateEnglish(text)
-                }
+                val translated = FoxKoreanFallback.translate(
+                    papago = { withContext(Dispatchers.IO) { PapagoTranslationProvider.translateEnglish(text) } },
+                    allowFallback = {
+                        fallbackAllowed && FoxKoreanFallback.enabled(context) &&
+                            currentInfo() === info && currentEditor() === editor && koreanDraft(editor) == draft
+                    },
+                    gemini = {
+                        usingGemini = true
+                        row.text = "🇰🇷 Gemini …"
+                        withContext(Dispatchers.IO) {
+                            FoxQuickTranslator.translateKoreanWithGemini(context, text)
+                        }
+                    }
+                )
                 if (currentInfo() !== info || currentEditor() !== editor) return@launch
                 if (koreanDraft(editor) != draft || !editor.finishComposingText() ||
                     koreanDraft(editor) != draft) {
@@ -209,12 +223,14 @@ class FoxOneTapController(
                     }
                 } finally { editor.endBatchEdit() }
                 val elapsed = (SystemClock.elapsedRealtime() - startedMs) / 1000.0
-                row.text = "🇰🇷 ✓ %.1fs".format(java.util.Locale.US, elapsed)
+                row.text = if (usingGemini) "🇰🇷 Gemini ✓ %.1fs".format(java.util.Locale.US, elapsed)
+                    else "🇰🇷 ✓ %.1fs".format(java.util.Locale.US, elapsed)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 if (currentInfo() !== info || currentEditor() !== editor) return@launch
                 row.text = when {
+                    usingGemini -> errorLabel("🇰🇷 Gemini", e)
                     e is PapagoHttpException && e.status in listOf(401, 403) -> "🇰🇷 Papago access denied"
                     e is PapagoHttpException && e.status == 429 -> "🇰🇷 Papago limit; try later"
                     e is java.net.SocketTimeoutException -> "🇰🇷 Papago timed out"

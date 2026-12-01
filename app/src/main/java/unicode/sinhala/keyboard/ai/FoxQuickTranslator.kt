@@ -17,14 +17,22 @@ object FoxQuickTranslator {
     const val OFFLINE = "Offline English-Korean"
 
     /** Explicitly selected provider; no silent cross-provider forwarding. */
-    suspend fun translate(context: Context, original: String, target: String, onPartial: suspend (String) -> Unit = {}): String {
+    suspend fun translate(context: Context, original: String, target: String, onPartial: suspend (String) -> Unit = {}): String =
+        translateWithProvider(context, original, target, null, onPartial)
+
+    // Called only by the opt-in Papago fallback; never change saved provider selection.
+    internal suspend fun translateKoreanWithGemini(context: Context, original: String): String =
+        translateWithProvider(context, original, "ko", "Google Gemini") { }
+
+    private suspend fun translateWithProvider(context: Context, original: String, target: String,
+        forcedProvider: String?, onPartial: suspend (String) -> Unit): String {
         require(target in setOf("si", "en", "ko")) { "Unsupported target language" }
         require(original.isNotBlank()) { "Enter or copy a message first" }
         require(original.length <= MAX_AI_CHARS) { "Message too long for quick translate" }
 
         val prefs = context.getSharedPreferences("prefs", Context.MODE_PRIVATE)
         val selection = prefs.getString("wm_one_tap_provider", FOLLOW) ?: FOLLOW
-        val provider = if (selection == FOLLOW) {
+        val provider = forcedProvider ?: if (selection == FOLLOW) {
             prefs.getString("ai_provider", "GroqCloud") ?: "GroqCloud"
         } else selection
         if (provider == OFFLINE) {

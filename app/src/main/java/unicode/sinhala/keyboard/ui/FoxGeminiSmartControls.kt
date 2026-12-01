@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -37,15 +38,22 @@ internal fun FoxGeminiSmartControls(model: String) {
             delay(1500L)
         }
     }
-    Text("Gemini API Keys", style = MaterialTheme.typography.titleLarge)
-    Text("Paste up to 3 authorized keys below. Saved keys are encrypted and stay on this device.")
+    Text("API keys", style = MaterialTheme.typography.titleMedium)
+    Text("Up to 3 authorized keys. Saved credentials are encrypted on this device.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     for (slot in 0..2) {
-        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val label = if (slot == 0) "API Key 1 · Primary" else "API Key ${slot + 1} · Backup"
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                Text(if (saved[slot]) "Saved" else "Not saved", style = MaterialTheme.typography.labelSmall,
+                    color = if (saved[slot]) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             OutlinedTextField(value = inputs[slot], onValueChange = { inputs[slot] = it },
-                label = { Text(label) }, placeholder = { Text(if (saved[slot]) "Saved · paste to replace" else "Paste API key") },
+                label = { Text("API key") }, placeholder = { Text(if (saved[slot]) "Paste to replace" else "Paste API key") },
                 singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-            Text("${if (saved[slot]) "Saved" else "Not saved"} · Today: ${stats.perKey[slot]} local attempts · ${stats.successes[slot]} valid",
+            Text("Today: ${stats.perKey[slot]} local attempts · ${stats.successes[slot]} valid",
                 style = MaterialTheme.typography.bodySmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(enabled = inputs[slot].isNotBlank(), onClick = {
@@ -64,6 +72,7 @@ internal fun FoxGeminiSmartControls(model: String) {
                     notice = "Key ${slot + 1} removed."
                 }) { Text("Remove") }
             }
+        }
         }
     }
     Button(enabled = inputs.any { it.isNotBlank() }, modifier = Modifier.fillMaxWidth(), onClick = {
@@ -90,12 +99,24 @@ internal fun FoxGeminiSmartControls(model: String) {
     Text("Estimated local daily headroom: ${(FoxSmartRules.RPD - stats.daily).coerceAtLeast(0)} · Pacific midnight reset")
     if (stats.blockedMs > 0) Text("Quota cooldown: ${(stats.blockedMs + 999) / 1000}s")
     Text("Counts include reserved/cancelled one-tap attempts. Other apps and settings tests are not counted. Check AI Studio for actual quota.")
-    Row { Switch(checked = hedge, onCheckedChange = {
-        hedge = it; prefs.edit().putBoolean("fox_gemini_speed_hedge", it).apply()
-    }); Spacer(Modifier.width(12.dp)); Text("Fast hedge (same key, only when slow and quota allows)") }
-    Row { Switch(checked = cache, onCheckedChange = {
-        cache = it; prefs.edit().putBoolean("fox_gemini_session_cache", it).apply()
-    }); Spacer(Modifier.width(12.dp)); Text("Optional short RAM-only translation cache") }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Fast hedge", style = MaterialTheme.typography.titleSmall)
+            Text("Same key, when slow and quota allows", style = MaterialTheme.typography.bodySmall)
+        }
+        Switch(checked = hedge, onCheckedChange = {
+            hedge = it; prefs.edit().putBoolean("fox_gemini_speed_hedge", it).apply()
+        })
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Session cache", style = MaterialTheme.typography.titleSmall)
+            Text("Optional short RAM-only translation cache", style = MaterialTheme.typography.bodySmall)
+        }
+        Switch(checked = cache, onCheckedChange = {
+            cache = it; prefs.edit().putBoolean("fox_gemini_session_cache", it).apply()
+        })
+    }
     OutlinedButton(onClick = {
         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/rate-limit"))) }
     }) { Text("Actual Google rate limits ↗") }
