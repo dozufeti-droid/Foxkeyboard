@@ -487,6 +487,9 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         // Always return to the letter face when the keyboard opens again.
         // Numeric-only editors are still given their dedicated numpad below.
         keyboardSymbolsActive = false
+        if (::keyboardLayout.isInitialized && keyboardLayout == KeyboardLayout.ENGLISH && !shift) {
+            englishManualShift = false
+        }
         closeWmTranslationTool()
         foxOneTapController.cancel()
         aiSinhalaJob?.cancel()
@@ -685,7 +688,12 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
             }
 
             else -> {
-                currentInputConnection?.commitText(tag, 1)
+                val output = if (keyboardLayout == KeyboardLayout.ENGLISH && !keyboardSymbolsActive &&
+                    tag.length == 1 && (tag[0] in 'a'..'z' || tag[0] in 'A'..'Z')) {
+                    syncEnglishAutoCaps(render = false)
+                    if (caps) tag.uppercase(java.util.Locale.ROOT) else tag.lowercase(java.util.Locale.ROOT)
+                } else tag
+                currentInputConnection?.commitText(output, 1)
             }
         }
 
@@ -1319,17 +1327,19 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
                 InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
                 InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
                 InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
-                InputType.TYPE_TEXT_VARIATION_URI,
-                InputType.TYPE_TEXT_VARIATION_FILTER
+                InputType.TYPE_TEXT_VARIATION_URI
             )
         val shouldCap = if (!allowed) false else try {
             val ic = currentInputConnection
             if (ic == null) false else {
+                val before = runCatching { ic.getTextBeforeCursor(256, 0)?.toString() }.getOrNull()
                 val mode = android.text.TextUtils.CAP_MODE_SENTENCES
-                val before = ic.getTextBeforeCursor(256, 0)
-                (ic.getCursorCapsMode(mode) and mode) != 0 ||
-                    (before != null &&
-                        (android.text.TextUtils.getCapsMode(before, before.length, mode) and mode) != 0)
+                if (before != null) {
+                    FoxEnglishSentenceCase.needsCapital(before) ||
+                        (android.text.TextUtils.getCapsMode(before, before.length, mode) and mode) != 0
+                } else {
+                    runCatching { (ic.getCursorCapsMode(mode) and mode) != 0 }.getOrDefault(false)
+                }
             }
         } catch (_: Exception) {
             false

@@ -383,7 +383,8 @@ class KeyboardView(
             val backspaceTouchListener = View.OnTouchListener { v, event ->
                 when (event.action) {
                     MotionEvent.ACTION_DOWN -> {
-                        v.background = AppCompatResources.getDrawable(
+                        if (v === binding.backspace) v.isPressed = true
+                        else v.background = AppCompatResources.getDrawable(
                             contextThemeWrapper,
                             R.drawable.key_background_pressed
                         )
@@ -395,7 +396,8 @@ class KeyboardView(
                     }
 
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        v.background = AppCompatResources.getDrawable(
+                        if (v === binding.backspace) v.isPressed = false
+                        else v.background = AppCompatResources.getDrawable(
                             contextThemeWrapper,
                             R.drawable.key_background
                         )
@@ -549,8 +551,22 @@ class KeyboardView(
         lp.weight = if (symbols) 4f else 3.2f
         binding.space.layoutParams = lp
         binding.space.contentDescription = "Space"
-        binding.backspace.background = AppCompatResources.getDrawable(binding.root.context, R.drawable.fox_flat_letter_key)
+        // Keep only the spacebar and action circle filled. Full touch targets remain.
+        for (key in listOf(binding.panel, binding.lang, binding.comma, binding.commaWijesekara,
+            binding.dot, binding.shift, binding.backspace, binding.symbol1)) {
+            key.background = AppCompatResources.getDrawable(binding.root.context, R.drawable.fox_flat_letter_key)
+            key.backgroundTintList = null
+        }
+        val dp = resources.displayMetrics.density
+        val iconPadding = (8 * dp).toInt()
+        binding.shift.setPadding(iconPadding, iconPadding, iconPadding, iconPadding)
+        binding.backspace.setPadding(iconPadding, iconPadding, iconPadding, iconPadding)
+        binding.shift.scaleType = ImageView.ScaleType.CENTER_INSIDE
+        binding.backspace.scaleType = ImageView.ScaleType.CENTER_INSIDE
+        binding.action.backgroundTintList = null
         binding.action.background = AppCompatResources.getDrawable(binding.root.context, R.drawable.fox_reference_action)
+        binding.space.backgroundTintList = null
+        binding.space.background = AppCompatResources.getDrawable(binding.root.context, R.drawable.fox_compact_space)
         binding.keyboardRows.requestLayout()
     }
 
