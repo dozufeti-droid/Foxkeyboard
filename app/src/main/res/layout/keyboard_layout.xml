@@ -479,7 +479,7 @@
                     android:layout_height="match_parent"
                     android:layout_weight="1"
                     android:tag=""
-                    android:text="?123"
+                    android:text="\?123"
                     android:background="@drawable/key_background_function"/>
 
                 <ImageView
