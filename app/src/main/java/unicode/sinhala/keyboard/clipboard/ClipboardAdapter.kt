@@ -37,11 +37,16 @@ class ClipboardAdapter(
 
     inner class ViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         private val tvText: TextView = itemView.findViewById(R.id.tv_clip_text)
+        private val tvMeta: TextView = itemView.findViewById(R.id.tv_clip_meta)
         private val btnPin: ImageView = itemView.findViewById(R.id.btn_pin)
         private val btnDelete: ImageView = itemView.findViewById(R.id.btn_delete)
 
         fun bind(item: ClipboardItem) {
             tvText.text = item.text
+            val time = android.text.format.DateFormat.getTimeFormat(itemView.context).format(java.util.Date(item.timestamp))
+            val date = android.text.format.DateFormat.getMediumDateFormat(itemView.context).format(java.util.Date(item.timestamp))
+            tvMeta.text = if (item.isPinned) "Pinned · $time" else "$date · $time"
+            btnPin.contentDescription = if (item.isPinned) "Unpin clip" else "Pin clip"
 
             if (item.isPinned) {
                 btnPin.setImageResource(R.drawable.ic_pin_filled)

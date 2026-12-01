@@ -19,7 +19,20 @@ object ClipboardHistoryManager {
     private const val KEY_ITEMS = "clipboard_items_json"
     private const val KEY_ENABLED = "clipboard_history_enabled"
     private const val MAX_UNPINNED_ITEMS = 30
-    private const val UNPINNED_EXPIRATION_MS = 60 * 60 * 1000L // 1 hour like Gboard
+    private const val UNPINNED_EXPIRATION_MS = 12 * 60 * 60 * 1000L
+    private val expiryHandler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+    private var expiryTask: Runnable? = null
+
+    // Run cleanup while the IME process is alive; getItems also purges on next start.
+    private fun scheduleExpiry(context: Context, items: List<ClipboardItem>) {
+        expiryTask?.let { expiryHandler.removeCallbacks(it) }
+        expiryTask = null
+        val next = items.filterNot { it.isPinned }.minOfOrNull { it.timestamp + UNPINNED_EXPIRATION_MS } ?: return
+        val app = context.applicationContext
+        val task = Runnable { getItems(app) }
+        expiryTask = task
+        expiryHandler.postDelayed(task, (next - System.currentTimeMillis()).coerceAtLeast(1L))
+    }
 
     private fun getPrefs(context: Context): SharedPreferences {
         return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
@@ -30,11 +43,8 @@ object ClipboardHistoryManager {
     }
 
     fun setEnabled(context: Context, enabled: Boolean) {
+        if (!enabled) clearUnpinned(context)
         getPrefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
-        if (!enabled) {
-            // Option to purge unpinned items when user disables clipboard history for privacy
-            clearUnpinned(context)
-        }
     }
 
     @Synchronized
@@ -57,8 +67,8 @@ object ClipboardHistoryManager {
 
                 if (text.isBlank()) continue
 
-                // Check expiration for unpinned clips (1 hour)
-                if (!isPinned && (now - timestamp > UNPINNED_EXPIRATION_MS)) {
+                // Unpinned clips expire after 12 hours.
+                if (!isPinned && (now - timestamp >= UNPINNED_EXPIRATION_MS)) {
                     needsSave = true
                     continue
                 }
@@ -73,6 +83,7 @@ object ClipboardHistoryManager {
             saveItemsInternal(context, items)
         }
 
+        scheduleExpiry(context, items)
         // Return sorted: pinned items first, then newer items first
         return items.sortedWith(compareByDescending<ClipboardItem> { it.isPinned }.thenByDescending { it.timestamp })
     }
@@ -103,16 +114,8 @@ object ClipboardHistoryManager {
         // Limit number of unpinned items
         val unpinned = currentItems.filter { !it.isPinned }
         if (unpinned.size > MAX_UNPINNED_ITEMS) {
-            val overflowCount = unpinned.size - MAX_UNPINNED_ITEMS
-            var removed = 0
-            val iterator = currentItems.iterator()
-            while (iterator.hasNext() && removed < overflowCount) {
-                val item = iterator.next()
-                if (!item.isPinned) {
-                    iterator.remove()
-                    removed++
-                }
-            }
+            val oldest = unpinned.sortedBy { it.timestamp }.take(unpinned.size - MAX_UNPINNED_ITEMS).map { it.id }.toSet()
+            currentItems.removeAll { it.id in oldest }
         }
 
         saveItemsInternal(context, currentItems)
@@ -170,5 +173,6 @@ object ClipboardHistoryManager {
             jsonArray.put(obj)
         }
         getPrefs(context).edit().putString(KEY_ITEMS, jsonArray.toString()).apply()
+        scheduleExpiry(context, items)
     }
 }

@@ -9,7 +9,7 @@
     <LinearLayout
         android:id="@+id/clipboard_header"
         android:layout_width="match_parent"
-        android:layout_height="40dp"
+        android:layout_height="44dp"
         android:orientation="horizontal"
         android:gravity="center_vertical"
         android:paddingHorizontal="8dp">
@@ -55,7 +55,7 @@
         android:id="@+id/privacy_notice"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="🔒 Clips are stored locally on device and automatically deleted after 1 hour."
+        android:text="On-device only · Unpinned clips expire after 12 hours."
         android:textColor="?attr/foreground_2"
         android:textSize="11sp"
         android:paddingHorizontal="12dp"
@@ -71,14 +71,15 @@
             android:id="@+id/clipboard_recycler"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:padding="4dp" />
+            android:padding="6dp"
+            android:clipToPadding="false" />
 
         <TextView
             android:id="@+id/tv_empty_clipboard"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:gravity="center"
-            android:text="Copied text will show up here"
+            android:text="No saved clips yet.\nCopy some text to see it here."
             android:textColor="?attr/foreground_2"
             android:textSize="14sp"
             android:visibility="gone" />

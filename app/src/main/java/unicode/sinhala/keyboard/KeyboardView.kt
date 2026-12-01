@@ -250,7 +250,7 @@ class KeyboardView(
         // Do not paint branding over key labels or run a decorative animation.
         // Full key-cell touch targets, with no separate letter tile visuals.
         // Match the supplied screenshot's charcoal background (#273238).
-        val flatBackground = Color.rgb(39, 50, 56)
+        val flatBackground = Color.rgb(38, 47, 54)
         binding.root.setBackgroundColor(flatBackground)
         binding.keyboardRows.setBackgroundColor(flatBackground)
         binding.topBar.setBackgroundColor(Color.rgb(34, 39, 43))
@@ -333,7 +333,10 @@ class KeyboardView(
 
             binding.symbol1.clickListener = { clickListener.letterOrSymbolClick(it) }
 
-            binding.colonWijesekara.clickListener = { clickListener.specialClick(it) }
+            binding.colonWijesekara.clickListener = {
+                if (symbolTypographyActive) clickListener.letterOrSymbolClick(it)
+                else clickListener.specialClick(it)
+            }
 
             binding.comma.clickListener = { clickListener.specialClick(it) }
             binding.commaWijesekara.clickListener = { clickListener.specialClick(it) }
@@ -461,8 +464,10 @@ class KeyboardView(
 
             val localClipboardAdapter = ClipboardAdapter(
                 onItemClick = { item ->
-                    clickListener.specialClick(item.text)
-                    toggleClipboardView(false)
+                    if (ClipboardHistoryManager.getItems(context).any { it.id == item.id }) {
+                        clickListener.specialClick(item.text)
+                        toggleClipboardView(false)
+                    } else refreshClipboardList()
                 },
                 onPinClick = { item ->
                     ClipboardHistoryManager.togglePin(context, item.id)
@@ -475,7 +480,7 @@ class KeyboardView(
             )
             clipboardAdapter = localClipboardAdapter
 
-            binding.clipboardView.clipboardRecycler.layoutManager = LinearLayoutManager(context)
+            binding.clipboardView.clipboardRecycler.layoutManager = GridLayoutManager(context, 2)
             binding.clipboardView.clipboardRecycler.adapter = localClipboardAdapter
 
             binding.btnClipboard.setOnClickListener { toggleClipboardView(binding.clipboardView.root.visibility != VISIBLE) }
@@ -517,6 +522,48 @@ class KeyboardView(
         }
 
         // Programmatic creation of suggestion TextViews removed - relies on XML include.
+    }
+
+    // Reuse existing key touch targets; only the face, labels and geometry change.
+    fun configureReferenceFace(layout: KeyboardLayout, symbols: Boolean, second: Boolean) {
+        val wijesekara = layout == KeyboardLayout.WIJESEKARA && !symbols
+        binding.blank1.visibility = if (symbols) GONE else VISIBLE
+        binding.blank2.visibility = if (symbols) GONE else VISIBLE
+        binding.colonWijesekara.visibility = if (symbols || wijesekara) VISIBLE else GONE
+        binding.colonWijesekara.background = AppCompatResources.getDrawable(
+            binding.root.context, R.drawable.fox_flat_letter_key)
+        binding.lang.visibility = if (symbols) GONE else VISIBLE
+        if (!symbols && layout == KeyboardLayout.ENGLISH) {
+            binding.lang.setImageResource(R.drawable.fox_reference_globe)
+        } else if (!symbols) {
+            binding.lang.setImageResource(R.drawable.ic_lang_si)
+        }
+        binding.symbol1.visibility = GONE
+        binding.comma.visibility = if (wijesekara) GONE else VISIBLE
+        binding.commaWijesekara.visibility = if (wijesekara) VISIBLE else GONE
+        binding.panel.text = "?123"
+        binding.panel.textSize = 15f
+        binding.dot.text = if (symbols && second) "..." else "."
+        binding.space.text = if (symbols) "" else if (layout == KeyboardLayout.ENGLISH) "English" else "සිංහල"
+        val lp = binding.space.layoutParams as LinearLayout.LayoutParams
+        lp.weight = if (symbols) 4f else 3.2f
+        binding.space.layoutParams = lp
+        binding.space.contentDescription = "Space"
+        binding.backspace.background = AppCompatResources.getDrawable(binding.root.context, R.drawable.fox_flat_letter_key)
+        binding.action.background = AppCompatResources.getDrawable(binding.root.context, R.drawable.fox_reference_action)
+        binding.keyboardRows.requestLayout()
+    }
+
+    fun setReferenceSymbols(second: Boolean) {
+        val top = if (second) listOf("~", "±", "×", "÷", "•", "°", "`", "´", "{", "}")
+            else listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
+        val middle = if (second) listOf("©", "£", "€", "^", "®", "¥", "_", "+", "[", "]")
+            else listOf("@", "#", "$", "%", "&", "*", "-", "=", "(", ")")
+        val bottom = if (second) listOf("¡", "<", ">", "¢", "|", "\\", "¿")
+            else listOf("!", "\"", "'", ":", ";", "/", "?")
+        val keys = ("qwertyuiop" + "asdfghjkl" + "zxcvbnm").map { it.toString() }
+        setLetterKeys(keys.zip(top + middle.take(9) + bottom).toMap())
+        binding.colonWijesekara.text = middle.last()
     }
 
     fun setLetterKeys(keySet: Map<String, String>) {
@@ -606,11 +653,7 @@ class KeyboardView(
         for (key in binding.keyRow1.children) {
             if (key is KeyboardButton) key.textSize = numberSize
         }
-        val letterSize = if (symbolTypographyActive) {
-            (textSize * 0.72f).coerceIn(18f, 26f)
-        } else {
-            textSize.toFloat()
-        }
+        val letterSize = textSize.toFloat()
         for (row in listOf(binding.keyRow2, binding.keyRow3, binding.keyRow4)) {
             for (key in row.children) {
                 if (key is KeyboardButton) key.textSize = letterSize
@@ -795,6 +838,15 @@ class KeyboardView(
         }
     }
 
+    private val clipboardRefresh = object : Runnable {
+        override fun run() {
+            if (::binding.isInitialized && isAttachedToWindow && binding.clipboardView.root.visibility == VISIBLE) {
+                refreshClipboardList()
+                postDelayed(this, 30_000L)
+            }
+        }
+    }
+
     fun toggleClipboardView(visible: Boolean) {
         if (!::binding.isInitialized) return
         if (visible) {
@@ -805,7 +857,10 @@ class KeyboardView(
             binding.btnClipboard.setImageResource(R.drawable.ic_keyboard_arrow_left)
             binding.btnEmoji.setImageResource(R.drawable.fox_toolbar_emoji)
             refreshClipboardList()
+            removeCallbacks(clipboardRefresh)
+            postDelayed(clipboardRefresh, 30_000L)
         } else {
+            removeCallbacks(clipboardRefresh)
             binding.clipboardView.root.visibility = GONE
             binding.btnClipboard.setImageResource(R.drawable.fox_toolbar_clipboard)
             if (isNumpadMode) {

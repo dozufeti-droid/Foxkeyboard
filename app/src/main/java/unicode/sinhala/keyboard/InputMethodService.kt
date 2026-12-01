@@ -71,6 +71,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
 
 
     private var keyboardSymbolsActive = false
+    private var symbolSecondPage = false
 
     private var mComposing = ""
     private var tComposing = ""
@@ -148,6 +149,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
             .getString("language", null)?.takeIf { it in listOf("si-LK", "en-US", "ko-KR") }
         EmojiData.loadRecentEmojis(this)
         registerClipboardListener()
+        ClipboardHistoryManager.getItems(this)
     }
 
 
@@ -1348,6 +1350,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
     }
 
     private fun checkAutoUnshift() {
+        if (keyboardSymbolsActive) return // Keep the selected symbols page until Shift is tapped.
         if (keyboardLayout == KeyboardLayout.ENGLISH && !keyboardSymbolsActive &&
             wmTranslatePanel == null) {
             if (!shift) {
@@ -1946,6 +1949,12 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
             }
 
             Function.SHIFT -> {
+                if (keyboardSymbolsActive) {
+                    symbolSecondPage = !symbolSecondPage
+                    updateKeyboard()
+                    vibrate()
+                    return
+                }
                 if (keyboardLayout == KeyboardLayout.ENGLISH && !keyboardSymbolsActive &&
                     wmTranslatePanel == null && caps && !shift && !englishManualShift) {
                     // Tap automatic Shift to request lowercase for the next character.
@@ -2029,6 +2038,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
                 if (!keyboardSymbolsActive && keyboardLayout == KeyboardLayout.ENGLISH &&
                     !shift && !englishManualShift) caps = false
                 keyboardSymbolsActive = !keyboardSymbolsActive
+                symbolSecondPage = false
                 if (!keyboardSymbolsActive && keyboardLayout == KeyboardLayout.ENGLISH && !shift) {
                     englishManualShift = false
                 }
@@ -2194,32 +2204,14 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
     private fun updateKeyboard() {
         syncEnglishAutoCaps(render = false)
         if (::keyboardView.isInitialized) refreshFoxVoiceBadge()
-        // Size the number/symbol face independently of the full-size letters.
+        keyboardView.configureReferenceFace(keyboardLayout, keyboardSymbolsActive, symbolSecondPage)
         keyboardView.setSymbolTypography(keyboardSymbolsActive)
-        // Match familiar compact phonetic/English layout; preserve symbols row.
-        keyboardView.setNumberRowVisible(
-            keyboardSymbolsActive || keyboardLayout == KeyboardLayout.WIJESEKARA
-        )
+        keyboardView.setNumberRowVisible(!keyboardSymbolsActive && keyboardLayout == KeyboardLayout.WIJESEKARA)
 
         if (keyboardSymbolsActive) {
-            try {
-                val symMap = if (caps) symbolsMapShifted else symbolsMap
-                val letters = mutableMapOf<String, String>()
-                for (c in 'a'..'z') {
-                    val key = c.toString()
-                    letters[key] = symMap[key] ?: ""
-                }
-                keyboardView.setLetterKeys(letters)
-
-                keyboardView.setNumberKeys(keyLabelsNumbers)
-                keyboardView.setSpecialKeys(keyLabelsSpecialEnglish)
-                keyboardView.setSecondaryLabels(null)
-                return
-            } catch (t: Throwable) {
-                Log.e("IME", "failed to render symbols keyboard", t)
-            }
-        }
-
+            keyboardView.setReferenceSymbols(symbolSecondPage)
+            keyboardView.setSecondaryLabels(null)
+        } else {
         val keySet = if (caps) keyLabelsLettersEnglishShifted else keyLabelsLettersEnglish
         var secondaryLabels: Map<String, String>? = null
 
@@ -2262,8 +2254,9 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
             }
         }
 
+        }
         keyboardView.buttonActionShift.setImageResource(
-            if (caps) R.drawable.ic_shift_pressed
+            if (if (keyboardSymbolsActive) symbolSecondPage else caps) R.drawable.ic_shift_pressed
             else R.drawable.ic_shift
         )
 
