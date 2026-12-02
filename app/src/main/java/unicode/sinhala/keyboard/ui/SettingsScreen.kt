@@ -81,7 +81,7 @@ fun SettingsScreen(onOpenAiSettings: () -> Unit) {
         val automaticTheme = rememberBooleanPreference(context, "automatic_theme", true)
         SwitchPreference(
             title = "ස්වයංක්‍රීය තේමාව",
-            summary = "System Material You dynamic colors",
+            summary = "Follow system light or dark mode",
             checked = automaticTheme.value,
             onCheckedChange = { automaticTheme.value = it }
         )

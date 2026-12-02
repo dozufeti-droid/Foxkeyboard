@@ -96,6 +96,7 @@ class KeyboardButton : AppCompatTextView {
     }
 
     fun setSecondaryLabel(label: String?) {
+        if (secondaryLabel == label) return
         secondaryLabel = label
         invalidate()
     }

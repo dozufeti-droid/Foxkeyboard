@@ -71,6 +71,8 @@ class KeyboardView(
     // Presentation-only. The language selected in Settings remains unchanged.
     private var symbolTypographyActive = false
     private var englishLetterFace = false
+    private var lastFace: Triple<KeyboardLayout, Boolean, Boolean>? = null
+    private var lastLetterKeys: Map<String, String>? = null
 
     var keyboardVisible = false
 
@@ -142,7 +144,8 @@ class KeyboardView(
     private val swipeStepDistance: Float = resources.displayMetrics.widthPixels / 15f
     private var startIgnoreSwipe = false
     private var currentSwipeActionType = SwipeActionType.NONE
-    private var swipeBottomRowTop = 0f
+    private var swipeStartedOnBackspace = false
+    private var swipeStartedOnSpace = false
 
     private enum class SwipeActionType { ERASE, MOVE_CURSOR, NONE }
 
@@ -166,6 +169,12 @@ class KeyboardView(
         return rect.top.toFloat()
     }
 
+    private fun hitKey(key: View, event: MotionEvent): Boolean {
+        val rect = android.graphics.Rect(0, 0, key.width, key.height)
+        offsetDescendantRectToMyCoords(key, rect)
+        return rect.contains(event.x.toInt(), event.y.toInt())
+    }
+
     override fun onInterceptTouchEvent(ev: MotionEvent?): Boolean {
         // The emoji grid and category strip own their scrolling gestures.
         if (::binding.isInitialized && (binding.keyboardRows.visibility != VISIBLE ||
@@ -175,24 +184,30 @@ class KeyboardView(
             when (ev?.action) {
                 MotionEvent.ACTION_DOWN -> {
                     currentSwipeActionType = SwipeActionType.NONE
+                    startIgnoreSwipe = ev.pointerCount > 1
                     swipeStepStartX = ev.x
-                    swipeBottomRowTop = bottomRowTopForSwipes()
+                    swipeStartedOnBackspace = hitKey(binding.backspace, ev)
+                    swipeStartedOnSpace = hitKey(binding.space, ev)
                 }
 
                 MotionEvent.ACTION_MOVE -> {
                     if (!startIgnoreSwipe) {
                         val distanceFromDownX: Float = swipeStepStartX - ev.x
 
-                        if (swipeToErase && ev.y < swipeBottomRowTop && distanceFromDownX > swipeStepDistance)
+                        if (swipeToErase && swipeStartedOnBackspace && distanceFromDownX > swipeStepDistance)
                             currentSwipeActionType = SwipeActionType.ERASE
-                        else if (swipeToMoveCursor && ev.y >= swipeBottomRowTop && (distanceFromDownX > swipeStepDistance || distanceFromDownX < -swipeStepDistance))
+                        else if (swipeToMoveCursor && swipeStartedOnSpace && (distanceFromDownX > swipeStepDistance || distanceFromDownX < -swipeStepDistance))
                             currentSwipeActionType = SwipeActionType.MOVE_CURSOR
 
                         return currentSwipeActionType != SwipeActionType.NONE
                     }
                 }
 
-                MotionEvent.ACTION_UP -> if (ev.pointerCount == 1) startIgnoreSwipe = false
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    startIgnoreSwipe = false
+                    swipeStartedOnBackspace = false
+                    swipeStartedOnSpace = false
+                }
             }
         }
         return super.onInterceptTouchEvent(ev)
@@ -269,9 +284,14 @@ class KeyboardView(
         val flatBackground = Color.rgb(38, 47, 54)
         binding.root.setBackgroundColor(flatBackground)
         binding.keyboardRows.setBackgroundColor(flatBackground)
-        binding.topBar.setBackgroundColor(flatBackground)
-        binding.toolbarButtons.setBackgroundColor(flatBackground)
-        binding.suggestionContainer.root.setBackgroundColor(flatBackground)
+        val toolbarBackground = 0xFF1C2429.toInt()
+        binding.topBar.setBackgroundColor(toolbarBackground)
+        binding.toolbarButtons.setBackgroundColor(toolbarBackground)
+        binding.suggestionContainer.root.setBackgroundColor(toolbarBackground)
+        binding.root.findViewById<View>(R.id.ai_translation_rows)?.setBackgroundColor(0xFF273238.toInt())
+        binding.emojiView.root.setBackgroundColor(flatBackground)
+        binding.clipboardView.root.setBackgroundColor(flatBackground)
+        binding.numpadView.root.setBackgroundColor(flatBackground)
         for (row in listOf(binding.keyRow2, binding.keyRow3, binding.keyRow4)) {
             for (child in row.children) {
                 if (child is KeyboardButton) {
@@ -445,6 +465,14 @@ class KeyboardView(
             emojiGrid.layoutManager = GridLayoutManager(context, 7)
             emojiGrid.adapter = emojiAdapter
             emojiGrid.itemAnimator = null
+            emojiGrid.addOnLayoutChangeListener { v, _, top, _, bottom, _, oldTop, _, oldBottom ->
+                if (bottom - top != oldBottom - oldTop) {
+                    val row = (52 * resources.displayMetrics.density).toInt().coerceAtLeast(1)
+                    val available = (v.height - v.paddingTop).coerceAtLeast(0)
+                    val padding = if (available >= row) available % row else 0
+                    if (v.paddingBottom != padding) v.setPadding(v.paddingLeft, v.paddingTop, v.paddingRight, padding)
+                }
+            }
 
             val categoryIcons = listOf(R.drawable.emoji_cat_recent, R.drawable.ic_emoji,
                 R.drawable.emoji_cat_people, R.drawable.emoji_cat_nature,
@@ -542,6 +570,9 @@ class KeyboardView(
     // Reuse existing key touch targets; only the face, labels and geometry change.
     fun configureReferenceFace(layout: KeyboardLayout, symbols: Boolean, second: Boolean) {
         englishLetterFace = layout == KeyboardLayout.ENGLISH && !symbols
+        val face = Triple(layout, symbols, second)
+        if (lastFace == face) return
+        lastFace = face
         val english = layout == KeyboardLayout.ENGLISH
         binding.toolbarEn.isSelected = english
         binding.toolbarSi.isSelected = !english
@@ -604,32 +635,34 @@ class KeyboardView(
     }
 
     fun setLetterKeys(keySet: Map<String, String>) {
-        binding.lA.text = keySet["a"]
-        binding.lB.text = keySet["b"]
-        binding.lC.text = keySet["c"]
-        binding.lD.text = keySet["d"]
-        binding.lE.text = keySet["e"]
-        binding.lF.text = keySet["f"]
-        binding.lG.text = keySet["g"]
-        binding.lH.text = keySet["h"]
-        binding.lI.text = keySet["i"]
-        binding.lJ.text = keySet["j"]
-        binding.lK.text = keySet["k"]
-        binding.lL.text = keySet["l"]
-        binding.lM.text = keySet["m"]
-        binding.lN.text = keySet["n"]
-        binding.lO.text = keySet["o"]
-        binding.lP.text = keySet["p"]
-        binding.lQ.text = keySet["q"]
-        binding.lR.text = keySet["r"]
-        binding.lS.text = keySet["s"]
-        binding.lT.text = keySet["t"]
-        binding.lU.text = keySet["u"]
-        binding.lV.text = keySet["v"]
-        binding.lW.text = keySet["w"]
-        binding.lX.text = keySet["x"]
-        binding.lY.text = keySet["y"]
-        binding.lZ.text = keySet["z"]
+        if (lastLetterKeys == keySet) { applyLetterTypography(); return }
+        lastLetterKeys = keySet.toMap()
+        if (binding.lA.text?.toString() != keySet["a"]) binding.lA.text = keySet["a"]
+        if (binding.lB.text?.toString() != keySet["b"]) binding.lB.text = keySet["b"]
+        if (binding.lC.text?.toString() != keySet["c"]) binding.lC.text = keySet["c"]
+        if (binding.lD.text?.toString() != keySet["d"]) binding.lD.text = keySet["d"]
+        if (binding.lE.text?.toString() != keySet["e"]) binding.lE.text = keySet["e"]
+        if (binding.lF.text?.toString() != keySet["f"]) binding.lF.text = keySet["f"]
+        if (binding.lG.text?.toString() != keySet["g"]) binding.lG.text = keySet["g"]
+        if (binding.lH.text?.toString() != keySet["h"]) binding.lH.text = keySet["h"]
+        if (binding.lI.text?.toString() != keySet["i"]) binding.lI.text = keySet["i"]
+        if (binding.lJ.text?.toString() != keySet["j"]) binding.lJ.text = keySet["j"]
+        if (binding.lK.text?.toString() != keySet["k"]) binding.lK.text = keySet["k"]
+        if (binding.lL.text?.toString() != keySet["l"]) binding.lL.text = keySet["l"]
+        if (binding.lM.text?.toString() != keySet["m"]) binding.lM.text = keySet["m"]
+        if (binding.lN.text?.toString() != keySet["n"]) binding.lN.text = keySet["n"]
+        if (binding.lO.text?.toString() != keySet["o"]) binding.lO.text = keySet["o"]
+        if (binding.lP.text?.toString() != keySet["p"]) binding.lP.text = keySet["p"]
+        if (binding.lQ.text?.toString() != keySet["q"]) binding.lQ.text = keySet["q"]
+        if (binding.lR.text?.toString() != keySet["r"]) binding.lR.text = keySet["r"]
+        if (binding.lS.text?.toString() != keySet["s"]) binding.lS.text = keySet["s"]
+        if (binding.lT.text?.toString() != keySet["t"]) binding.lT.text = keySet["t"]
+        if (binding.lU.text?.toString() != keySet["u"]) binding.lU.text = keySet["u"]
+        if (binding.lV.text?.toString() != keySet["v"]) binding.lV.text = keySet["v"]
+        if (binding.lW.text?.toString() != keySet["w"]) binding.lW.text = keySet["w"]
+        if (binding.lX.text?.toString() != keySet["x"]) binding.lX.text = keySet["x"]
+        if (binding.lY.text?.toString() != keySet["y"]) binding.lY.text = keySet["y"]
+        if (binding.lZ.text?.toString() != keySet["z"]) binding.lZ.text = keySet["z"]
         applyLetterTypography()
     }
 
@@ -702,7 +735,9 @@ class KeyboardView(
                 if (key is KeyboardButton) {
                     val label = key.text?.toString().orEmpty()
                     val uppercaseEnglish = englishLetterFace && label.length == 1 && label[0] in 'A'..'Z'
-                    key.textSize = if (uppercaseEnglish) letterSize * 0.88f else letterSize
+                    val targetSp = if (uppercaseEnglish) letterSize * 0.88f else letterSize
+                    val targetPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, targetSp, resources.displayMetrics)
+                    if (kotlin.math.abs(key.textSize - targetPx) > 0.1f) key.textSize = targetSp
                 }
             }
         }
@@ -756,6 +791,7 @@ class KeyboardView(
 
     fun updateDimensions(newRowHeight: Int, newTextSize: Int) {
         if (!::binding.isInitialized) return
+        if (rowHeight == newRowHeight && textSize == newTextSize) return
         this.rowHeight = newRowHeight
         this.textSize = newTextSize
 
@@ -812,8 +848,8 @@ class KeyboardView(
     }
 
     private fun applySharedPanelHeight() {
-        val height = rowHeight * 4
-        binding.keyboardBody.layoutParams.height = height
+        val height = rowHeight * 4 + if (binding.emojiView.root.visibility == VISIBLE) dpEmoji(40) else 0
+        if (binding.keyboardBody.layoutParams.height != height) binding.keyboardBody.layoutParams.height = height
         for (face in listOf(binding.keyboardRows, binding.emojiView.root, binding.clipboardView.root, binding.numpadView.root)) {
             face.layoutParams.height = android.view.ViewGroup.LayoutParams.MATCH_PARENT
             face.requestLayout()
@@ -822,8 +858,15 @@ class KeyboardView(
     }
 
     private fun showToolbarButtons() {
-        binding.suggestionContainer.root.visibility = GONE
+        binding.suggestionContainer.root.visibility = INVISIBLE
         binding.toolbarButtons.visibility = VISIBLE
+    }
+
+    private fun syncPanelChrome() {
+        val emojiOpen = binding.emojiView.root.visibility == VISIBLE
+        binding.topBar.visibility = if (emojiOpen) GONE else VISIBLE
+        showToolbarButtons()
+        applySharedPanelHeight()
     }
 
     var isNumpadMode = false
@@ -853,7 +896,6 @@ class KeyboardView(
 
     fun toggleNumpadView(visible: Boolean) {
         if (!::binding.isInitialized) return
-        showToolbarButtons()
         removeCallbacks(clipboardRefresh)
         isNumpadMode = visible
         if (visible) {
@@ -871,6 +913,7 @@ class KeyboardView(
             binding.btnEmoji.setImageResource(R.drawable.fox_toolbar_emoji)
             binding.btnClipboard.setImageResource(R.drawable.fox_toolbar_clipboard)
         }
+        syncPanelChrome()
     }
 
     private fun dpEmoji(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
@@ -929,7 +972,6 @@ class KeyboardView(
             binding.numpadView.root.visibility = GONE
             binding.clipboardView.root.visibility = GONE
             binding.emojiView.root.visibility = VISIBLE
-            showToolbarButtons()
             binding.btnEmoji.setImageResource(R.drawable.ic_keyboard_arrow_left)
             binding.btnClipboard.setImageResource(R.drawable.fox_toolbar_clipboard)
             if (!emojiSearchActive) {
@@ -938,7 +980,6 @@ class KeyboardView(
             }
         } else {
             binding.emojiView.root.visibility = GONE
-            showToolbarButtons()
             emojiSearchActive = false
             binding.btnEmoji.setImageResource(R.drawable.fox_toolbar_emoji)
             if (isNumpadMode) {
@@ -949,6 +990,7 @@ class KeyboardView(
                 binding.numpadView.root.visibility = GONE
             }
         }
+        syncPanelChrome()
     }
 
     private val clipboardRefresh = object : Runnable {
@@ -962,7 +1004,6 @@ class KeyboardView(
 
     fun toggleClipboardView(visible: Boolean) {
         if (!::binding.isInitialized) return
-        showToolbarButtons()
         if (visible) {
             binding.keyboardRows.visibility = GONE
             binding.numpadView.root.visibility = GONE
@@ -985,6 +1026,7 @@ class KeyboardView(
                 binding.numpadView.root.visibility = GONE
             }
         }
+        syncPanelChrome()
     }
 
     // Expose top bar and suggestion views for IME to control

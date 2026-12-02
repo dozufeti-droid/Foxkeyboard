@@ -758,10 +758,10 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
             topBarController?.showNormal()
             return
         }
-        // Show the current word immediately; fill remaining cells with local matches.
-        topBarController?.showSuggestions(listOf(token), suggestionTextViews) { onSuggestionClicked(token, it) }
+        // Coalesce rapid typing/deleting and render one complete suggestion row per lookup.
         suggestionJob = serviceScope.launch {
             try {
+                kotlinx.coroutines.delay(35L)
                 val words = withContext(Dispatchers.IO) {
                     suggestionEngine?.suggest(Normalizer.normalize(token, Normalizer.Form.NFC), 3).orEmpty()
                 }
@@ -778,7 +778,11 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
                 }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) {
-                if (currentInputEditorInfo === info && currentInputConnection === editor) topBarController?.showNormal()
+                if (currentInputEditorInfo === info && currentInputConnection === editor &&
+                    keyboardView.isLetterFaceVisible() && !keyboardSymbolsActive && foxCanLearnFromEditor()) {
+                    val current = runCatching { editor.getTextBeforeCursor(50, 0)?.toString()?.takeLastWhile { !it.isWhitespace() } }.getOrNull()
+                    if (current == token) topBarController?.showSuggestions(listOf(token), suggestionTextViews) { onSuggestionClicked(token, it) }
+                }
             }
         }
     }
@@ -2269,7 +2273,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
     }
 
     override fun eraseDone() {
-
+        refreshSuggestionsAfterDelete()
     }
 
     override fun moveRight() {
@@ -2450,10 +2454,10 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
 
         try {
             if (::keyboardView.isInitialized) {
-                keyboardView.performHapticFeedback(
+                if (keyboardView.performHapticFeedback(
                     HapticFeedbackConstants.KEYBOARD_TAP,
                     HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING
-                )
+                )) return
             }
         } catch (_: Throwable) { }
 

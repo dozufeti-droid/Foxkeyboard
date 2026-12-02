@@ -28,8 +28,8 @@ class TopBarController(
     }
 
     fun showNormal() {
-        suggestionContainer.visibility = View.GONE
-        toolbarButtons.visibility = View.VISIBLE
+        if (suggestionContainer.visibility != View.INVISIBLE) suggestionContainer.visibility = View.INVISIBLE
+        if (toolbarButtons.visibility != View.VISIBLE) toolbarButtons.visibility = View.VISIBLE
     }
 
     // Keep the old quick paste capability without taking space away from the new toolbar.
@@ -56,14 +56,15 @@ class TopBarController(
             showNormal()
             return
         }
-        toolbarButtons.visibility = View.GONE
-        suggestionContainer.visibility = View.VISIBLE
+        if (toolbarButtons.visibility != View.INVISIBLE) toolbarButtons.visibility = View.INVISIBLE
+        if (suggestionContainer.visibility != View.VISIBLE) suggestionContainer.visibility = View.VISIBLE
         for ((i, tv) in suggestionTextViews.withIndex()) {
             val word = visibleWords.getOrNull(i).orEmpty()
-            tv.text = word
-            tv.contentDescription = if (word.isEmpty()) null else word
-            tv.visibility = View.VISIBLE
-            tv.isEnabled = word.isNotEmpty()
+            if (tv.text?.toString() != word) tv.text = word
+            val description = if (word.isEmpty()) null else word
+            if (tv.contentDescription?.toString() != description) tv.contentDescription = description
+            if (tv.visibility != View.VISIBLE) tv.visibility = View.VISIBLE
+            if (tv.isEnabled != word.isNotEmpty()) tv.isEnabled = word.isNotEmpty()
             tv.setOnClickListener(if (word.isEmpty()) null else View.OnClickListener { onClick(word) })
         }
     }

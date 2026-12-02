@@ -17,8 +17,8 @@
     <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
         <androidx.recyclerview.widget.RecyclerView android:id="@+id/emoji_grid"
             android:layout_width="match_parent" android:layout_height="match_parent"
-            android:paddingTop="5dp" android:paddingBottom="4dp" android:scrollbars="none"
-            android:clipToPadding="false" android:overScrollMode="never"/>
+            android:paddingTop="5dp" android:paddingBottom="0dp" android:scrollbars="none"
+            android:clipToPadding="true" android:overScrollMode="never"/>
         <TextView android:id="@+id/emoji_empty" android:layout_width="wrap_content"
             android:layout_height="wrap_content" android:layout_gravity="center"
             android:textColor="?attr/foreground" android:textSize="14sp" android:visibility="gone"/>
