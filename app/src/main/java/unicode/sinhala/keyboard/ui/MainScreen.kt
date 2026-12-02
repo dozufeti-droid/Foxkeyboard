@@ -1,5 +1,9 @@
 package unicode.sinhala.keyboard.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -23,11 +27,18 @@ fun MainScreen(
     onEnableKeyboard: () -> Unit,
     onSelectKeyboard: () -> Unit
 ) {
+    var showAiSettings by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = isKeyboardEnabled && isKeyboardSelected && showAiSettings) { showAiSettings = false }
     Scaffold(
         topBar = {
             if (isKeyboardEnabled && isKeyboardSelected) {
                 TopAppBar(
-                    title = { Text(stringResource(R.string.app_name)) },
+                    title = { Text(if (showAiSettings) "AI Translation" else stringResource(R.string.app_name)) },
+                    navigationIcon = {
+                        if (showAiSettings) IconButton(onClick = { showAiSettings = false }) {
+                            Icon(Icons.Filled.ArrowBack, contentDescription = "Back to settings")
+                        }
+                    },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface,
                         titleContentColor = MaterialTheme.colorScheme.onSurface
@@ -38,7 +49,8 @@ fun MainScreen(
     ) { paddingValues ->
         Box(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
             if (isKeyboardEnabled && isKeyboardSelected) {
-                SettingsScreen()
+                if (showAiSettings) AiSettingsScreen()
+                else SettingsScreen(onOpenAiSettings = { showAiSettings = true })
             } else {
                 SetupScreen(
                     isKeyboardEnabled = isKeyboardEnabled,

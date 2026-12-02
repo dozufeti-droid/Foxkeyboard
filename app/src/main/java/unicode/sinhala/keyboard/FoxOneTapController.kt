@@ -246,9 +246,15 @@ class FoxOneTapController(
         if (job?.isActive == true) return
         val originInfo = currentInfo() ?: return
         val originEditor = currentEditor() ?: return
+        val type = originInfo.inputType
+        val cls = type and android.text.InputType.TYPE_MASK_CLASS
+        val variation = type and android.text.InputType.TYPE_MASK_VARIATION
+        if ((originInfo.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0 ||
+            (cls == android.text.InputType.TYPE_CLASS_TEXT && variation in setOf(android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD, android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)) ||
+            (cls == android.text.InputType.TYPE_CLASS_NUMBER && variation == android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD)) return
         val copied = try {
             (context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)
-                ?.primaryClip?.takeIf { it.itemCount > 0 }
+                ?.primaryClip?.takeIf { it.itemCount > 0 && it.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) != true }
                 ?.getItemAt(0)?.text?.toString()?.trim()
         } catch (_: Exception) { null }
         if (copied.isNullOrBlank()) {

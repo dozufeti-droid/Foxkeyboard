@@ -23,10 +23,9 @@ import unicode.sinhala.keyboard.ui.components.SliderPreference
 import unicode.sinhala.keyboard.ui.components.SwitchPreference
 
 @Composable
-fun SettingsScreen() {
+fun SettingsScreen(onOpenAiSettings: () -> Unit) {
     val context = LocalContext.current
     val scrollState = rememberScrollState()
-    var showAiSettings by remember { mutableStateOf(false) }
     var confirmClearLearned by remember { mutableStateOf(false) }
     if (confirmClearLearned) {
         AlertDialog(
@@ -40,10 +39,6 @@ fun SettingsScreen() {
             }) { Text("Clear") } },
             dismissButton = { TextButton(onClick = { confirmClearLearned = false }) { Text("Cancel") } }
         )
-    }
-    if (showAiSettings) {
-        AiSettingsScreen(onBack = { showAiSettings = false })
-        return
     }
 
     Column(
@@ -78,7 +73,7 @@ fun SettingsScreen() {
         PreferenceItem(
             title = "AI Provider & API Key",
             summary = "Configure translation providers",
-            onClick = { showAiSettings = true }
+            onClick = onOpenAiSettings
         )
 
         SettingsCategory(title = "Appearance & Theme")

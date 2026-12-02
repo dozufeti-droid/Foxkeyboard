@@ -43,7 +43,7 @@ private fun TranslationSwitch(title: String, description: String, checked: Boole
 }
 
 @Composable
-fun AiSettingsScreen(onBack: () -> Unit) {
+fun AiSettingsScreen() {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("prefs", Context.MODE_PRIVATE) }
     val provider = "Google Gemini"
@@ -68,8 +68,6 @@ fun AiSettingsScreen(onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) { Text("‹  Back to settings") }
-        Text("AI Translation", style = MaterialTheme.typography.headlineMedium)
         Text("Manage your translation engine, Korean backup and secure API keys.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 

@@ -201,7 +201,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
             return
         }
         try {
-            if (!ClipboardHistoryManager.isEnabled(this)) return
+            if (!ClipboardHistoryManager.isEnabled(this) || foxPrivateEditor()) return
             val clipData = clipboardManager?.primaryClip ?: return
             val sensitive = clipData.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true
             val info = currentInputEditorInfo
@@ -227,6 +227,10 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
 
     private fun checkAndShowRecentClipboardChip() {
         if (!keyboardReady) return
+        if (foxPrivateEditor()) {
+            topBarController?.hideClipboardSuggestion()
+            return
+        }
         val recent = runCatching { ClipboardHistoryManager.getLatestClipIfRecent(this, 60_000L) }.getOrNull()
         if (recent != null) {
             showClipboardChip(recent.text)
@@ -237,6 +241,10 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
 
 
     private fun onSinhalaTranslateTap() {
+        if (foxPrivateEditor() || runCatching { clipboardManager?.primaryClipDescription?.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true }.getOrDefault(true)) {
+            Toast.makeText(this, "Translation unavailable for private input", Toast.LENGTH_SHORT).show()
+            return
+        }
         if (getSharedPreferences("prefs", MODE_PRIVATE)
                 .getBoolean("wm_fast_one_tap_enabled", true)) {
             foxOneTapController.translateClipboardToSinhala(
@@ -363,6 +371,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
     }
 
     private fun showClipboardChip(text: String) {
+        if (foxPrivateEditor()) { topBarController?.hideClipboardSuggestion(); return }
         topBarController?.showClipboardSuggestion(text) { pastedText ->
             if (ClipboardHistoryManager.getItems(this).any { it.text == pastedText }) pasteLiteral(pastedText)
         }
@@ -552,7 +561,8 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
          lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
          Log.d("IME", "onStartInputView called restarting=$restarting info=")
 
-         val desired = Prefs.getSelectedLayout(this)
+         val desired = if (Prefs.getEnabledLayouts(this).contains(KeyboardLayout.ENGLISH))
+             KeyboardLayout.ENGLISH else Prefs.getKeyboardLayout(this)
          if (!keyboardReady) {
              val view = onCreateInputView()
              setInputView(view)
@@ -560,13 +570,8 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
          }
 
 
-        if (userInvokedInputMethodPicker) {
-
-            userInvokedInputMethodPicker = false
-            Log.d("IME", "Skipping automatic keyboard layout change after input method picker")
-        } else {
-            setKeyboardLayout(desired)
-        }
+        userInvokedInputMethodPicker = false
+        setKeyboardLayout(desired)
 
 
         try {
@@ -845,7 +850,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         val info = currentInputEditorInfo ?: return false
         val cls = info.inputType and InputType.TYPE_MASK_CLASS
         val variation = info.inputType and InputType.TYPE_MASK_VARIATION
-        return cls == InputType.TYPE_CLASS_TEXT && variation !in setOf(
+        return !foxPrivateEditor() && cls == InputType.TYPE_CLASS_TEXT && variation !in setOf(
             InputType.TYPE_TEXT_VARIATION_PASSWORD,
             InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
             InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
@@ -1424,8 +1429,16 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
 
     private fun isInPasswordField(): Boolean {
         val t = currentInputEditorInfo
-        return t != null && (t.inputType and InputType.TYPE_TEXT_VARIATION_PASSWORD) == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
-                t != null && (t.inputType and InputType.TYPE_NUMBER_VARIATION_PASSWORD) == InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        val type = t?.inputType ?: return false
+        val cls = type and InputType.TYPE_MASK_CLASS
+        val variation = type and InputType.TYPE_MASK_VARIATION
+        return (cls == InputType.TYPE_CLASS_TEXT && variation in setOf(InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)) ||
+            (cls == InputType.TYPE_CLASS_NUMBER && variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD)
+    }
+
+    private fun foxPrivateEditor(): Boolean {
+        val info = currentInputEditorInfo ?: return true
+        return isInPasswordField() || (info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0
     }
 
     private fun onSuggestionClicked(suggestion: String) {

@@ -70,6 +70,7 @@ class KeyboardView(
     private var lastBackspaceDownTime = 0L
     // Presentation-only. The language selected in Settings remains unchanged.
     private var symbolTypographyActive = false
+    private var englishLetterFace = false
 
     var keyboardVisible = false
 
@@ -537,6 +538,7 @@ class KeyboardView(
 
     // Reuse existing key touch targets; only the face, labels and geometry change.
     fun configureReferenceFace(layout: KeyboardLayout, symbols: Boolean, second: Boolean) {
+        englishLetterFace = layout == KeyboardLayout.ENGLISH && !symbols
         val wijesekara = layout == KeyboardLayout.WIJESEKARA && !symbols
         binding.blank1.visibility = if (symbols) GONE else VISIBLE
         binding.blank2.visibility = if (symbols) GONE else VISIBLE
@@ -618,6 +620,7 @@ class KeyboardView(
         binding.lX.text = keySet["x"]
         binding.lY.text = keySet["y"]
         binding.lZ.text = keySet["z"]
+        applyLetterTypography()
     }
 
     fun setSecondaryLabels(secondaryLabels: Map<String, String>?) {
@@ -678,10 +681,19 @@ class KeyboardView(
         for (key in binding.keyRow1.children) {
             if (key is KeyboardButton) key.textSize = numberSize
         }
+        applyLetterTypography()
+    }
+
+    private fun applyLetterTypography() {
+        if (!::binding.isInitialized) return
         val letterSize = textSize.toFloat()
         for (row in listOf(binding.keyRow2, binding.keyRow3, binding.keyRow4)) {
             for (key in row.children) {
-                if (key is KeyboardButton) key.textSize = letterSize
+                if (key is KeyboardButton) {
+                    val label = key.text?.toString().orEmpty()
+                    val uppercaseEnglish = englishLetterFace && label.length == 1 && label[0] in 'A'..'Z'
+                    key.textSize = if (uppercaseEnglish) letterSize * 0.88f else letterSize
+                }
             }
         }
     }
