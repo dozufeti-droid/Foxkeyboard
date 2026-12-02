@@ -6,8 +6,6 @@
     android:layout_height="wrap_content"
     android:background="?attr/fox_background"
     android:orientation="vertical"
-    android:paddingStart="2dp"
-    android:paddingEnd="2dp"
     android:paddingTop="2dp"
     android:paddingBottom="8dp"
     tools:ignore="HardcodedText,ContentDescription">
@@ -19,9 +17,7 @@
         android:layout_height="40dp"
         android:orientation="horizontal"
         android:background="?attr/fox_background"
-        android:gravity="center_vertical"
-        android:paddingStart="4dp"
-        android:paddingEnd="4dp">
+        android:gravity="center_vertical">
 
         <include
             android:id="@+id/suggestionContainer"
@@ -35,9 +31,9 @@
             android:layout_height="match_parent" android:layout_weight="1"
             android:orientation="horizontal" android:gravity="center_vertical">
 
-            <ImageView android:id="@+id/toolbar_app" android:layout_width="36dp"
-                android:layout_height="match_parent" android:padding="4dp"
-                android:scaleType="centerInside" android:src="@drawable/dkey_launcher"
+            <ImageView android:id="@+id/toolbar_app" android:layout_width="40dp"
+                android:layout_height="match_parent" android:padding="8dp"
+                android:scaleType="centerInside" android:src="@drawable/dkey_toolbar_mark"
                 android:background="?android:attr/selectableItemBackground"
                 android:contentDescription="Open D Key settings" />
 
@@ -45,12 +41,14 @@
                 android:layout_height="match_parent" android:layout_weight="1"
                 android:gravity="center" android:text="En" android:textSize="15sp"
                 android:textStyle="bold" android:textColor="?attr/foreground"
+                android:background="?android:attr/selectableItemBackground"
                 android:contentDescription="English keyboard" />
 
             <TextView android:id="@+id/toolbar_si" android:layout_width="0dp"
                 android:layout_height="match_parent" android:layout_weight="1"
                 android:gravity="center" android:text="සිං" android:textSize="15sp"
                 android:textStyle="bold" android:textColor="?attr/foreground"
+                android:background="?android:attr/selectableItemBackground"
                 android:contentDescription="Sinhala keyboard" />
 
             <ImageView android:id="@+id/btn_emoji" android:layout_width="0dp"
@@ -98,9 +96,9 @@
                 android:id="@+id/voice_lang_badge"
                 android:layout_width="17dp"
                 android:layout_height="13dp"
-                android:layout_gravity="bottom|end"
-                android:layout_marginEnd="2dp"
-                android:layout_marginBottom="1dp"
+                android:layout_gravity="center"
+                android:translationX="12dp"
+                android:translationY="12dp"
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:text="සි"
@@ -117,6 +115,7 @@
     </LinearLayout>
 
     <FrameLayout
+        android:id="@+id/keyboard_body"
         android:layout_width="match_parent"
         android:layout_height="wrap_content">
 

@@ -80,7 +80,7 @@ fun SetupScreen(
                 verticalArrangement = Arrangement.Center
             ) {
                 Image(
-                    painter = painterResource(id = R.drawable.ic_launcher_foreground),
+                    painter = painterResource(id = R.drawable.dkey_brand_logo),
                     contentDescription = "D Key logo",
                     modifier = Modifier.size(84.dp)
                 )
@@ -107,7 +107,7 @@ fun SetupScreen(
             }
         } else {
             Image(
-                painter = painterResource(id = R.drawable.ic_launcher_foreground),
+                painter = painterResource(id = R.drawable.dkey_brand_logo),
                 contentDescription = "D Key logo",
                 modifier = Modifier.align(Alignment.Center)
                     .size(if (maxHeight < 680.dp) 96.dp else 120.dp)

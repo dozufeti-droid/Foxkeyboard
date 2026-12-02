@@ -21,7 +21,7 @@ private val DarkColorScheme = darkColorScheme(
     tertiary = Light2,
     background = Night1,
     surface = Night2,
-    onPrimary = Light1,
+    onPrimary = androidx.compose.ui.graphics.Color.White,
     onSecondary = Night1,
     onTertiary = Night1,
     onBackground = Light1,
@@ -34,7 +34,7 @@ private val LightColorScheme = lightColorScheme(
     tertiary = Light2,
     background = GboardBgLight,
     surface = GboardKeyLight,
-    onPrimary = Light1,
+    onPrimary = androidx.compose.ui.graphics.Color.White,
     onSecondary = Night1,
     onTertiary = Night1,
     onBackground = Night1,
@@ -60,13 +60,13 @@ fun UnicodeSinhalaTheme(
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
-            window.statusBarColor = colorScheme.primary.toArgb()
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
+            window.statusBarColor = Blue.toArgb()
+            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = false
         }
     }
 
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = colorScheme.copy(primary = Blue, onPrimary = androidx.compose.ui.graphics.Color.White),
         content = content
     )
 }

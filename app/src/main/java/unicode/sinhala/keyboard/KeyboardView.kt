@@ -78,9 +78,6 @@ class KeyboardView(
     private lateinit var emojiAdapter: EmojiAdapter
     private var emojiCategoryIndex = 0
     private var emojiSearchActive = false
-    private var emojiChromeHidden = false
-    private var savedEmojiTopBar = VISIBLE
-    private var savedEmojiTranslationRows = VISIBLE
     private var clipboardAdapter: ClipboardAdapter? = null
 
     val aiEnglishView: TextView
@@ -163,9 +160,16 @@ class KeyboardView(
         }
     }
 
+    private fun bodyTopForSwipes(): Float {
+        val rect = android.graphics.Rect(0, 0, binding.keyboardBody.width, binding.keyboardBody.height)
+        offsetDescendantRectToMyCoords(binding.keyboardBody, rect)
+        return rect.top.toFloat()
+    }
+
     override fun onInterceptTouchEvent(ev: MotionEvent?): Boolean {
         // The emoji grid and category strip own their scrolling gestures.
-        if (::binding.isInitialized && binding.emojiView.root.visibility == VISIBLE) return super.onInterceptTouchEvent(ev)
+        if (::binding.isInitialized && (binding.keyboardRows.visibility != VISIBLE ||
+            (ev != null && ev.y < bodyTopForSwipes()))) return super.onInterceptTouchEvent(ev)
         if (swipeToErase || swipeToMoveCursor) {
             if (ev != null && ev.pointerCount > 1) startIgnoreSwipe = true
             when (ev?.action) {
@@ -265,7 +269,9 @@ class KeyboardView(
         val flatBackground = Color.rgb(38, 47, 54)
         binding.root.setBackgroundColor(flatBackground)
         binding.keyboardRows.setBackgroundColor(flatBackground)
-        binding.topBar.setBackgroundColor(Color.rgb(34, 39, 43))
+        binding.topBar.setBackgroundColor(flatBackground)
+        binding.toolbarButtons.setBackgroundColor(flatBackground)
+        binding.suggestionContainer.root.setBackgroundColor(flatBackground)
         for (row in listOf(binding.keyRow2, binding.keyRow3, binding.keyRow4)) {
             for (child in row.children) {
                 if (child is KeyboardButton) {
@@ -431,7 +437,7 @@ class KeyboardView(
             binding.emojiView.btnBackspace.setOnTouchListener(backspaceTouchListener)
 
             // Full-width emoji face, with a dedicated category strip and action row.
-            binding.emojiView.root.layoutParams.height = rowHeight * 4 + dpEmoji(36)
+            applySharedPanelHeight()
             binding.emojiView.emojiBottomBar.layoutParams.height = dpEmoji(48)
             val emojiCategories = binding.emojiView.emojiCategories
             val emojiGrid = binding.emojiView.emojiGrid
@@ -466,7 +472,7 @@ class KeyboardView(
             binding.emojiView.emojiSearch.setOnClickListener { showEmojiKeywordMenu(it) }
 
             // Clipboard Logic
-            binding.clipboardView.root.layoutParams.height = rowHeight * 5
+
 
             val localClipboardAdapter = ClipboardAdapter(
                 onItemClick = { item ->
@@ -506,7 +512,7 @@ class KeyboardView(
             }
 
             // Numpad Setup
-            binding.numpadView.root.layoutParams.height = rowHeight * 5
+
 
             val numButtons = listOf(
                 binding.numpadView.num1, binding.numpadView.num2, binding.numpadView.num3,
@@ -540,9 +546,8 @@ class KeyboardView(
         binding.toolbarEn.isSelected = english
         binding.toolbarSi.isSelected = !english
         for (button in listOf(binding.toolbarEn, binding.toolbarSi)) {
-            button.background = if (button.isSelected)
-                AppCompatResources.getDrawable(context, R.drawable.emoji_selected) else null
-            button.alpha = if (button.isSelected) 1f else 0.72f
+            button.setTextColor(if (button.isSelected) 0xFFADD5FF.toInt() else 0xFFE1E7EA.toInt())
+            button.alpha = 1f
         }
         val wijesekara = layout == KeyboardLayout.WIJESEKARA && !symbols
         binding.blank1.visibility = if (symbols) GONE else VISIBLE
@@ -785,10 +790,8 @@ class KeyboardView(
         val padding = max(0, ((newRowHeight - targetIconSize) / 2).toInt())
         binding.emojiView.btnBackspace.setPadding(padding, padding, padding, padding)
 
-        binding.emojiView.root.layoutParams.height = newRowHeight * 4 + dpEmoji(36)
+        applySharedPanelHeight()
         binding.emojiView.emojiBottomBar.layoutParams.height = dpEmoji(48)
-        binding.clipboardView.root.layoutParams.height = newRowHeight * 5
-        binding.numpadView.root.layoutParams.height = newRowHeight * 5
 
         for (row in binding.numpadView.numpadRoot.children) {
             if (row is LinearLayout) {
@@ -806,6 +809,21 @@ class KeyboardView(
         binding.root.requestLayout()
         requestLayout()
         invalidate()
+    }
+
+    private fun applySharedPanelHeight() {
+        val height = rowHeight * 4
+        binding.keyboardBody.layoutParams.height = height
+        for (face in listOf(binding.keyboardRows, binding.emojiView.root, binding.clipboardView.root, binding.numpadView.root)) {
+            face.layoutParams.height = android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            face.requestLayout()
+        }
+        binding.keyboardBody.requestLayout()
+    }
+
+    private fun showToolbarButtons() {
+        binding.suggestionContainer.root.visibility = GONE
+        binding.toolbarButtons.visibility = VISIBLE
     }
 
     var isNumpadMode = false
@@ -835,7 +853,8 @@ class KeyboardView(
 
     fun toggleNumpadView(visible: Boolean) {
         if (!::binding.isInitialized) return
-        restoreEmojiChrome()
+        showToolbarButtons()
+        removeCallbacks(clipboardRefresh)
         isNumpadMode = visible
         if (visible) {
             binding.keyboardRows.visibility = GONE
@@ -902,23 +921,6 @@ class KeyboardView(
         popup.show()
     }
 
-    private fun hideEmojiChrome() {
-        if (emojiChromeHidden) return
-        val rows = findViewById<View>(R.id.ai_translation_rows)
-        savedEmojiTranslationRows = rows?.visibility ?: VISIBLE
-        savedEmojiTopBar = binding.topBar.visibility
-        rows?.visibility = GONE
-        binding.topBar.visibility = GONE
-        emojiChromeHidden = true
-    }
-
-    private fun restoreEmojiChrome() {
-        if (!emojiChromeHidden) return
-        findViewById<View>(R.id.ai_translation_rows)?.visibility = savedEmojiTranslationRows
-        binding.topBar.visibility = savedEmojiTopBar
-        emojiChromeHidden = false
-    }
-
     fun toggleEmojiView(visible: Boolean) {
         if (!::binding.isInitialized) return
         if (visible) {
@@ -927,7 +929,7 @@ class KeyboardView(
             binding.numpadView.root.visibility = GONE
             binding.clipboardView.root.visibility = GONE
             binding.emojiView.root.visibility = VISIBLE
-            hideEmojiChrome()
+            showToolbarButtons()
             binding.btnEmoji.setImageResource(R.drawable.ic_keyboard_arrow_left)
             binding.btnClipboard.setImageResource(R.drawable.fox_toolbar_clipboard)
             if (!emojiSearchActive) {
@@ -936,7 +938,7 @@ class KeyboardView(
             }
         } else {
             binding.emojiView.root.visibility = GONE
-            restoreEmojiChrome()
+            showToolbarButtons()
             emojiSearchActive = false
             binding.btnEmoji.setImageResource(R.drawable.fox_toolbar_emoji)
             if (isNumpadMode) {
@@ -960,7 +962,7 @@ class KeyboardView(
 
     fun toggleClipboardView(visible: Boolean) {
         if (!::binding.isInitialized) return
-        restoreEmojiChrome()
+        showToolbarButtons()
         if (visible) {
             binding.keyboardRows.visibility = GONE
             binding.numpadView.root.visibility = GONE

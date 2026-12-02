@@ -759,7 +759,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
             return
         }
         // Show the current word immediately; fill remaining cells with local matches.
-        topBarController?.showSuggestions(listOf(token), suggestionTextViews) { onSuggestionClicked(it) }
+        topBarController?.showSuggestions(listOf(token), suggestionTextViews) { onSuggestionClicked(token, it) }
         suggestionJob = serviceScope.launch {
             try {
                 val words = withContext(Dispatchers.IO) {
@@ -774,7 +774,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
                 val candidates = display.distinct().take(3).toMutableList()
                 if (candidates.size < 3 && token !in candidates) candidates.add(0, token)
                 topBarController?.showSuggestions(candidates, suggestionTextViews) { suggestion ->
-                    onSuggestionClicked(suggestion)
+                    onSuggestionClicked(token, suggestion)
                 }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) {
@@ -1489,22 +1489,45 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         return isInPasswordField() || (info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0
     }
 
-    private fun onSuggestionClicked(suggestion: String) {
-        foxPhonetic.reset()
+    private fun onSuggestionClicked(expectedToken: String, suggestion: String) {
         suggestionJob?.cancel()
+        if (!keyboardReady || !foxCanLearnFromEditor() || !keyboardView.isLetterFaceVisible() ||
+            keyboardSymbolsActive || wmTranslatePanel != null) return
         val ic = currentInputConnection ?: return
         try {
-            val token = ic.getTextBeforeCursor(100, 0)?.toString()?.takeLastWhile { !it.isWhitespace() }.orEmpty()
-            if (token.isEmpty() || !suggestion.startsWith(token, ignoreCase = true)) return
+            if (!ic.getSelectedText(0).isNullOrEmpty()) return
+            val token = ic.getTextBeforeCursor(50, 0)?.toString()
+                ?.takeLastWhile { !it.isWhitespace() }.orEmpty()
+            if (token.isEmpty() || token != expectedToken) {
+                topBarController?.showNormal()
+                return
+            }
             val output = if (keyboardLayout == KeyboardLayout.ENGLISH)
                 FoxEnglishSentenceCase.matchPrefixCase(token, suggestion) else suggestion
-            if (!FoxSafeEditor.replace(ic, token, output, false)) return
+            val suffix = FoxSuggestionCompletion.suffix(token, output)
+            // Most candidates are prefix completions: append only the missing
+            // letters. No extracted-text support or deletion is required.
+            val accepted = if (suffix != null) {
+                if (suffix.isEmpty()) true
+                else {
+                    ic.finishComposingText()
+                    if (!ic.getSelectedText(0).isNullOrEmpty() ||
+                        ic.getTextBeforeCursor(token.length, 0)?.toString() != token) false
+                    else ic.commitText(suffix, 1)
+                }
+            } else {
+                // Preserve the guarded replacement path for non-prefix casing.
+                if (!output.startsWith(token, ignoreCase = true)) false
+                else FoxSafeEditor.replace(ic, token, output, false)
+            }
+            if (!accepted) return
+            foxPhonetic.reset()
             topBarController?.showNormal()
             if (keyboardLayout == KeyboardLayout.ENGLISH && !keyboardSymbolsActive) checkAutoUnshift()
             if (foxShouldLearnFromEditor()) serviceScope.launch(Dispatchers.IO) {
                 runCatching { suggestionEngine?.recordAccepted(output, LanguageDetector.detectLanguage(output)) }
             }
-        } catch (e: Exception) { Log.w("IME", "Suggestion replacement unavailable", e) }
+        } catch (e: Exception) { Log.w("IME", "Suggestion completion unavailable", e) }
     }
 
     private var lastChar: CHAR? = null

@@ -2,7 +2,7 @@ package unicode.sinhala.keyboard.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val Blue = Color(0xFF3956AA)
+val Blue = Color(0xFF0061A4)
 val Light1 = Color(0xFFD9D9D9)
 val Light2 = Color(0xFFA6A6A6)
 val Night1 = Color(0xFF262626)
