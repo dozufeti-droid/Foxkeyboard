@@ -5,10 +5,13 @@ import android.content.Context
 import android.content.SharedPreferences
 
 object EmojiData {
-    val categories = mutableListOf("Recent", "Smileys", "People", "Animals", "Food", "Objects", "Symbols", "Flags")
+    val categories = listOf("Recent", "Smileys", "People", "Animals", "Travel", "Symbols", "Food", "Activity", "Objects", "Flags", "Text faces")
 
     val emojis = mutableMapOf(
         "Recent" to mutableListOf<String>(),
+        "Travel" to listOf("🚗","🚕","🚌","🚎","🏎️","🚓","🚑","🚒","🚚","🚛","🚜","🏍️","🛵","🚲","🛴","🚂","🚆","🚇","🚄","🚉","✈️","🛫","🛬","🚁","🚀","🛳️","⛵","🚤","🗺️","🧭","🏠","🏢","🏫","🏥","🏨","🏖️","🏝️","⛰️","🌋","🗼","🌉","⛽","🚦"),
+        "Activity" to listOf("⚽","🏀","🏈","⚾","🥎","🎾","🏐","🏉","🎱","🏓","🏸","🥊","🥋","🏆","🥇","🥈","🥉","🎯","🎮","🎲","🧩","🎨","🎭","🎤","🎧","🎸","🎹","🥁","🎬","🎪","🏊","🚴","🏃","🧘","🏋️","🤸"),
+        "Text faces" to listOf(":)",";)",":D",":(","<3","^_^","-_-","o_o",":P",":O",":-)",":-D"),
 
         "Smileys" to listOf(
             "😀","😃","😄","😁","😆","😅","🤣","😂","🙂","🙃","😉","😊","😇","🥰","😍","🤩","😘","😗","☺","😚","😙",
@@ -141,6 +144,20 @@ object EmojiData {
 
     )
 
+
+    val keywordGroups = linkedMapOf(
+        "Happy / laughing" to listOf("😀","😃","😄","😁","😆","😅","😂","🤣","😊","🙂","🥳"),
+        "Sad / crying" to listOf("😔","😢","😭","🥺","😞","🙁","😥","😩","💔"),
+        "Love / hearts" to listOf("🥰","😍","😘","💕","❤️","💗","💖","💝","🫶"),
+        "Angry / worried" to listOf("😠","😡","🤬","😟","😨","😰","😤"),
+        "Thinking / surprised" to listOf("🤔","🤨","😮","😯","😳","🤯","🫢"),
+        "Hands / thanks" to listOf("👍","👎","🙏","👏","👋","🤝","✌️","👌","💪"),
+        "Animals / nature" to emojis.getValue("Animals"),
+        "Food / drinks" to emojis.getValue("Food"),
+        "Travel / vehicles" to emojis.getValue("Travel"),
+        "Sports / games" to emojis.getValue("Activity"),
+        "Flags" to emojis.getValue("Flags")
+    )
 
     private const val PREF_KEY_RECENT = "recent_emojis"
 

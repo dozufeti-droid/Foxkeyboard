@@ -1,75 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:background="?attr/fox_background">
-
-    <!-- Category selector bar -->
-    <HorizontalScrollView
-        android:id="@+id/emoji_categories_scroll"
-        android:layout_width="match_parent"
-        android:layout_height="44dp"
-        android:scrollbars="none"
-        android:overScrollMode="never"
-        android:background="?attr/fox_background">
-
-        <LinearLayout
-            android:id="@+id/emoji_categories"
-            android:layout_width="wrap_content"
-            android:layout_height="match_parent"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:paddingHorizontal="6dp" />
-    </HorizontalScrollView>
-
-    <!-- Emoji Grid -->
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/emoji_grid"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:padding="4dp"
-        android:scrollbars="none"
-        android:clipToPadding="false" />
-
-    <!-- Bottom Action Bar -->
-    <LinearLayout
-        android:id="@+id/emojiBottomBar"
-        android:layout_width="match_parent"
-        android:layout_height="48dp"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:paddingHorizontal="4dp"
-        android:paddingBottom="2dp">
-
-        <ImageView
-            android:id="@+id/btn_abc"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="2"
-            android:background="@drawable/key_background_function"
-            android:padding="12dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/ic_keyboard"
-            android:contentDescription="Keyboard" />
-
-        <View
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="6" />
-
-        <ImageView
-            android:id="@+id/btn_backspace"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="2"
-            android:background="@drawable/key_background_function"
-            android:contentDescription="@string/backspace"
-            android:padding="12dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/ic_backspace" />
-
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="?attr/fox_background">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="48dp"
+        android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/emoji_strip">
+        <ImageView android:id="@+id/emoji_close" android:layout_width="36dp" android:layout_height="match_parent" android:padding="9dp" android:scaleType="centerInside" android:src="@drawable/emoji_cat_back" android:background="?android:attr/selectableItemBackground" android:contentDescription="Close emoji panel" />
+        <ImageView android:id="@+id/emoji_search" android:layout_width="36dp" android:layout_height="match_parent" android:padding="9dp" android:scaleType="centerInside" android:src="@drawable/ic_search" android:background="?android:attr/selectableItemBackground" android:contentDescription="Find emoji by keyword" />
+        <HorizontalScrollView android:id="@+id/emoji_categories_scroll"
+            android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:scrollbars="none" android:overScrollMode="never">
+            <LinearLayout android:id="@+id/emoji_categories"
+                android:layout_width="wrap_content" android:layout_height="match_parent"
+                android:orientation="horizontal" android:gravity="center_vertical" />
+        </HorizontalScrollView>
     </LinearLayout>
-
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <androidx.recyclerview.widget.RecyclerView android:id="@+id/emoji_grid"
+            android:layout_width="match_parent" android:layout_height="match_parent"
+            android:paddingTop="5dp" android:paddingBottom="4dp" android:scrollbars="none"
+            android:clipToPadding="false" android:overScrollMode="never"/>
+        <TextView android:id="@+id/emoji_empty" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:layout_gravity="center"
+            android:textColor="?attr/foreground" android:textSize="14sp" android:visibility="gone"/>
+    </FrameLayout>
+    <LinearLayout android:id="@+id/emojiBottomBar" android:layout_width="match_parent"
+        android:layout_height="48dp" android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:id="@+id/btn_abc" android:layout_width="0dp" android:layout_height="match_parent"
+            android:layout_weight="1.2" android:text="ABC" android:textSize="15sp" android:textStyle="bold"
+            android:gravity="center" android:textColor="?attr/foreground" android:background="?android:attr/selectableItemBackground"
+            android:contentDescription="Return to keyboard"/>
+        <ImageView android:id="@+id/emoji_previous" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:padding="9dp" android:scaleType="centerInside" android:src="@drawable/ic_keyboard_arrow_left" android:background="?android:attr/selectableItemBackground" android:contentDescription="Previous emoji category" />
+        <ImageView android:id="@+id/emoji_home" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:padding="9dp" android:scaleType="centerInside" android:src="@drawable/ic_emoji" android:background="?android:attr/selectableItemBackground" android:contentDescription="Smileys" />
+        <TextView android:id="@+id/emoji_gif" android:layout_width="0dp" android:layout_height="match_parent"
+            android:layout_weight="1" android:text="GIF" android:textSize="15sp" android:textStyle="bold"
+            android:textColor="?attr/foreground" android:alpha="0.35" android:enabled="false"
+            android:gravity="center" android:contentDescription="GIF not available"/>
+        <ImageView android:id="@+id/emoji_next" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:padding="9dp" android:scaleType="centerInside" android:src="@drawable/ic_keyboard_arrow_right" android:background="?android:attr/selectableItemBackground" android:contentDescription="Next emoji category" />
+        <ImageView android:id="@+id/btn_backspace" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:padding="9dp" android:scaleType="centerInside" android:src="@drawable/ic_backspace" android:background="?android:attr/selectableItemBackground" android:contentDescription="Backspace" />
+    </LinearLayout>
 </LinearLayout>

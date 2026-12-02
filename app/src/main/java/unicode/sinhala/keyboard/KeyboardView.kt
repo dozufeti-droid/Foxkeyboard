@@ -76,6 +76,11 @@ class KeyboardView(
 
     private lateinit var binding: KeyboardLayoutBinding
     private lateinit var emojiAdapter: EmojiAdapter
+    private var emojiCategoryIndex = 0
+    private var emojiSearchActive = false
+    private var emojiChromeHidden = false
+    private var savedEmojiTopBar = VISIBLE
+    private var savedEmojiTranslationRows = VISIBLE
     private var clipboardAdapter: ClipboardAdapter? = null
 
     val aiEnglishView: TextView
@@ -159,6 +164,8 @@ class KeyboardView(
     }
 
     override fun onInterceptTouchEvent(ev: MotionEvent?): Boolean {
+        // The emoji grid and category strip own their scrolling gestures.
+        if (::binding.isInitialized && binding.emojiView.root.visibility == VISIBLE) return super.onInterceptTouchEvent(ev)
         if (swipeToErase || swipeToMoveCursor) {
             if (ev != null && ev.pointerCount > 1) startIgnoreSwipe = true
             when (ev?.action) {
@@ -287,7 +294,6 @@ class KeyboardView(
             val density = resources.displayMetrics.density
             // Use fitCenter to allow icons to scale UP if padding is small
             binding.emojiView.btnBackspace.scaleType = ImageView.ScaleType.FIT_CENTER
-            binding.emojiView.btnAbc.scaleType = ImageView.ScaleType.FIT_CENTER
 
             // Target icon size based on text size (roughly matching text height)
             val targetIconSize = textSize * density
@@ -295,7 +301,6 @@ class KeyboardView(
             val padding = max(0, ((rowHeight - targetIconSize) / 2).toInt())
 
             binding.emojiView.btnBackspace.setPadding(padding, padding, padding, padding)
-            binding.emojiView.btnAbc.setPadding(padding, padding, padding, padding)
 
 
             binding.n0.clickListener = { clickListener.numberClick(it) }
@@ -361,7 +366,15 @@ class KeyboardView(
             }
 
             binding.lang.setOnClickListener { clickListener.functionClick(Function.LANG) }
-            binding.panel.clickListener = { clickListener.functionClick(Function.PANEL) }
+            // Use Android's normal click/long-click dispatch on this key only.
+            // KeyboardButton's fast ACTION_DOWN handler remains unchanged for typing keys.
+            binding.panel.setOnTouchListener(null)
+            binding.panel.setOnClickListener { clickListener.functionClick(Function.PANEL) }
+            binding.panel.setOnLongClickListener {
+                toggleEmojiView(true)
+                true
+            }
+            binding.panel.contentDescription = "Numbers and symbols. Hold for emoji"
 
             val fastTouchListener = View.OnTouchListener { v, event ->
                 when (event.action) {
@@ -417,56 +430,40 @@ class KeyboardView(
             binding.backspace.setOnTouchListener(backspaceTouchListener)
             binding.emojiView.btnBackspace.setOnTouchListener(backspaceTouchListener)
 
-            // Emoji Logic
-            binding.emojiView.root.layoutParams.height = rowHeight * 5
-            binding.emojiView.emojiBottomBar.layoutParams.height = rowHeight
-
+            // Full-width emoji face, with a dedicated category strip and action row.
+            binding.emojiView.root.layoutParams.height = rowHeight * 4 + dpEmoji(36)
+            binding.emojiView.emojiBottomBar.layoutParams.height = dpEmoji(48)
             val emojiCategories = binding.emojiView.emojiCategories
             val emojiGrid = binding.emojiView.emojiGrid
+            emojiAdapter = EmojiAdapter(contextThemeWrapper, clickListener, darkTheme, emptyList(), textSize)
+            emojiGrid.layoutManager = GridLayoutManager(context, 7)
+            emojiGrid.adapter = emojiAdapter
+            emojiGrid.itemAnimator = null
 
-            val localEmojiAdapter = EmojiAdapter(
-                contextThemeWrapper,
-                clickListener,
-                darkTheme,
-                EmojiData.emojis["Recent"] ?: emptyList(),
-                textSize
-            )
-            emojiAdapter = localEmojiAdapter
-            emojiGrid.layoutManager = GridLayoutManager(context, 8)
-            emojiGrid.adapter = localEmojiAdapter
-
-            val categoryClickListener = OnClickListener { v ->
-                val category = v.tag as String
-                localEmojiAdapter.updateEmojis(EmojiData.emojis[category] ?: emptyList())
-                for (child in emojiCategories.children) {
-                    child.background = null
-                }
-                v.background = AppCompatResources.getDrawable(
-                    contextThemeWrapper,
-                    R.drawable.bg_chip
-                )
-            }
-
-            for (category in EmojiData.categories) {
-                val categoryView = TextView(contextThemeWrapper)
-                val emojiIcon = if (category == "Recent") "🕒" else (EmojiData.emojis[category]?.first() ?: "😀")
-                categoryView.text = emojiIcon
-                categoryView.textSize = (textSize * 0.8f).coerceIn(18f, 26f)
-                categoryView.gravity = Gravity.CENTER
-                categoryView.setTextColor(if (darkTheme) 0xFFFFFFFF.toInt() else 0xFF000000.toInt())
-                val lp = LayoutParams((rowHeight * 0.9f).toInt(), LayoutParams.MATCH_PARENT)
-                lp.setMargins(4, 4, 4, 4)
-                categoryView.layoutParams = lp
-                categoryView.tag = category
-                categoryView.setOnClickListener(categoryClickListener)
+            val categoryIcons = listOf(R.drawable.emoji_cat_recent, R.drawable.ic_emoji,
+                R.drawable.emoji_cat_people, R.drawable.emoji_cat_nature,
+                R.drawable.emoji_cat_travel, R.drawable.emoji_cat_symbols,
+                R.drawable.emoji_cat_food, R.drawable.emoji_cat_activity,
+                R.drawable.emoji_cat_objects, R.drawable.emoji_cat_flags,
+                R.drawable.emoji_cat_faces)
+            for ((index, category) in EmojiData.categories.withIndex()) {
+                val categoryView = ImageView(contextThemeWrapper)
+                categoryView.setImageResource(categoryIcons[index])
+                categoryView.scaleType = ImageView.ScaleType.CENTER_INSIDE
+                categoryView.setPadding(dpEmoji(8), dpEmoji(8), dpEmoji(8), dpEmoji(8))
+                categoryView.layoutParams = LayoutParams(dpEmoji(36), LayoutParams.MATCH_PARENT)
+                categoryView.contentDescription = category
+                categoryView.setOnClickListener { selectEmojiCategory(index) }
                 emojiCategories.addView(categoryView)
             }
-
-            // Click the first category (Recent) to load it by default
-            (emojiCategories.getChildAt(0) as? TextView)?.performClick()
-
+            selectEmojiCategory(0)
             binding.btnEmoji.setOnClickListener { toggleEmojiView(binding.emojiView.root.visibility != VISIBLE) }
             binding.emojiView.btnAbc.setOnClickListener { toggleEmojiView(false) }
+            binding.emojiView.emojiClose.setOnClickListener { toggleEmojiView(false) }
+            binding.emojiView.emojiPrevious.setOnClickListener { selectEmojiCategory(emojiCategoryIndex - 1) }
+            binding.emojiView.emojiNext.setOnClickListener { selectEmojiCategory(emojiCategoryIndex + 1) }
+            binding.emojiView.emojiHome.setOnClickListener { selectEmojiCategory(1) }
+            binding.emojiView.emojiSearch.setOnClickListener { showEmojiKeywordMenu(it) }
 
             // Clipboard Logic
             binding.clipboardView.root.layoutParams.height = rowHeight * 5
@@ -779,10 +776,9 @@ class KeyboardView(
         val targetIconSize = newTextSize * density
         val padding = max(0, ((newRowHeight - targetIconSize) / 2).toInt())
         binding.emojiView.btnBackspace.setPadding(padding, padding, padding, padding)
-        binding.emojiView.btnAbc.setPadding(padding, padding, padding, padding)
 
-        binding.emojiView.root.layoutParams.height = newRowHeight * 5
-        binding.emojiView.emojiBottomBar.layoutParams.height = newRowHeight
+        binding.emojiView.root.layoutParams.height = newRowHeight * 4 + dpEmoji(36)
+        binding.emojiView.emojiBottomBar.layoutParams.height = dpEmoji(48)
         binding.clipboardView.root.layoutParams.height = newRowHeight * 5
         binding.numpadView.root.layoutParams.height = newRowHeight * 5
 
@@ -831,6 +827,7 @@ class KeyboardView(
 
     fun toggleNumpadView(visible: Boolean) {
         if (!::binding.isInitialized) return
+        restoreEmojiChrome()
         isNumpadMode = visible
         if (visible) {
             binding.keyboardRows.visibility = GONE
@@ -849,22 +846,90 @@ class KeyboardView(
         }
     }
 
+    private fun dpEmoji(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
+
+    private fun showEmojiItems(items: List<String>, emptyMessage: String = "No recent emojis yet") {
+        emojiAdapter.updateEmojis(items)
+        binding.emojiView.emojiGrid.scrollToPosition(0)
+        binding.emojiView.emojiEmpty.text = emptyMessage
+        binding.emojiView.emojiEmpty.visibility = if (items.isEmpty()) VISIBLE else GONE
+    }
+
+    private fun selectEmojiCategory(index: Int) {
+        emojiCategoryIndex = (index + EmojiData.categories.size) % EmojiData.categories.size
+        emojiSearchActive = false
+        val category = EmojiData.categories[emojiCategoryIndex]
+        for ((i, child) in binding.emojiView.emojiCategories.children.withIndex()) {
+            child.isSelected = i == emojiCategoryIndex
+            child.background = if (child.isSelected)
+                AppCompatResources.getDrawable(context, R.drawable.emoji_selected) else null
+        }
+        val selected = binding.emojiView.emojiCategories.getChildAt(emojiCategoryIndex)
+        binding.emojiView.emojiCategoriesScroll.post {
+            binding.emojiView.emojiCategoriesScroll.smoothScrollTo(
+                (selected.left - dpEmoji(36)).coerceAtLeast(0), 0)
+        }
+        binding.emojiView.emojiSearch.isSelected = false
+        binding.emojiView.emojiSearch.background = null
+        showEmojiItems(EmojiData.emojis[category].orEmpty())
+    }
+
+    private fun showEmojiKeywordMenu(anchor: View) {
+        // Offline search shortcuts: no input is sent to a remote service.
+        val popup = android.widget.PopupMenu(context, anchor)
+        val groups = EmojiData.keywordGroups
+        groups.keys.forEachIndexed { index, label -> popup.menu.add(0, index, index, label) }
+        popup.setOnMenuItemClickListener { item ->
+            val label = groups.keys.elementAt(item.itemId)
+            emojiSearchActive = true
+            for (child in binding.emojiView.emojiCategories.children) {
+                child.isSelected = false
+                child.background = null
+            }
+            anchor.isSelected = true
+            anchor.background = AppCompatResources.getDrawable(context, R.drawable.emoji_selected)
+            showEmojiItems(groups[label].orEmpty(), "No matching emojis")
+            true
+        }
+        popup.show()
+    }
+
+    private fun hideEmojiChrome() {
+        if (emojiChromeHidden) return
+        val rows = findViewById<View>(R.id.ai_translation_rows)
+        savedEmojiTranslationRows = rows?.visibility ?: VISIBLE
+        savedEmojiTopBar = binding.topBar.visibility
+        rows?.visibility = GONE
+        binding.topBar.visibility = GONE
+        emojiChromeHidden = true
+    }
+
+    private fun restoreEmojiChrome() {
+        if (!emojiChromeHidden) return
+        findViewById<View>(R.id.ai_translation_rows)?.visibility = savedEmojiTranslationRows
+        binding.topBar.visibility = savedEmojiTopBar
+        emojiChromeHidden = false
+    }
+
     fun toggleEmojiView(visible: Boolean) {
         if (!::binding.isInitialized) return
         if (visible) {
+            removeCallbacks(clipboardRefresh)
             binding.keyboardRows.visibility = GONE
             binding.numpadView.root.visibility = GONE
             binding.clipboardView.root.visibility = GONE
             binding.emojiView.root.visibility = VISIBLE
+            hideEmojiChrome()
             binding.btnEmoji.setImageResource(R.drawable.ic_keyboard_arrow_left)
             binding.btnClipboard.setImageResource(R.drawable.fox_toolbar_clipboard)
-
-            val firstChild = binding.emojiView.emojiCategories.getChildAt(0) as? TextView
-            if (firstChild?.background != null) {
-                emojiAdapter.updateEmojis(EmojiData.emojis["Recent"] ?: emptyList())
+            if (!emojiSearchActive) {
+                val category = if (EmojiData.emojis["Recent"].isNullOrEmpty()) 1 else 0
+                selectEmojiCategory(category)
             }
         } else {
             binding.emojiView.root.visibility = GONE
+            restoreEmojiChrome()
+            emojiSearchActive = false
             binding.btnEmoji.setImageResource(R.drawable.fox_toolbar_emoji)
             if (isNumpadMode) {
                 binding.numpadView.root.visibility = VISIBLE
@@ -887,6 +952,7 @@ class KeyboardView(
 
     fun toggleClipboardView(visible: Boolean) {
         if (!::binding.isInitialized) return
+        restoreEmojiChrome()
         if (visible) {
             binding.keyboardRows.visibility = GONE
             binding.numpadView.root.visibility = GONE

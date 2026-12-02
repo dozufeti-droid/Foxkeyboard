@@ -23,11 +23,11 @@ class EmojiAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): EmojiViewHolder {
         val tv = TextView(context)
         val density = context.resources.displayMetrics.density
-        val itemSize = (44 * density).toInt()
+        val itemSize = (52 * density).toInt()
         tv.layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, itemSize)
         tv.gravity = Gravity.CENTER
         tv.textAlignment = TextView.TEXT_ALIGNMENT_CENTER
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, (textSize * 0.9f).coerceIn(20f, 32f))
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, (textSize * 0.90f).coerceIn(22f, 30f))
         tv.includeFontPadding = false
         tv.setTextColor(if (darkTheme) Color.WHITE else Color.BLACK)
         
@@ -41,6 +41,8 @@ class EmojiAdapter(
     override fun onBindViewHolder(holder: EmojiViewHolder, position: Int) {
         val emoji = items[position]
         holder.textView.text = emoji
+        holder.textView.contentDescription = emoji
+        holder.textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (emoji.length > 6 && emoji.all { it.code < 128 }) 14f else (textSize * 0.90f).coerceIn(22f, 30f))
         holder.textView.setOnClickListener {
             clickListener.emojiClick(emoji)
         }
