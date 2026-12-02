@@ -261,7 +261,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         // Only read copied plain text after the user taps.
         val source = try {
             clipboardManager?.primaryClip
-                ?.takeIf { it.itemCount > 0 }
+                ?.takeIf { it.itemCount > 0 && it.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) != true }
                 ?.getItemAt(0)
                 ?.text
                 ?.toString()

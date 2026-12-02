@@ -112,6 +112,7 @@ object AiSinhalaTranslator {
             connection.requestMethod = "POST"
             connection.connectTimeout = 10000
             connection.readTimeout = 30000
+            connection.instanceFollowRedirects = false
             connection.doOutput = true
 
             connection.setRequestProperty(

@@ -34,6 +34,7 @@ object GoogleWebTranslateProvider {
             connection.requestMethod = "GET"
             connection.connectTimeout = 6000
             connection.readTimeout = 12000
+            connection.instanceFollowRedirects = false
             // WM Keyboard's browser-style network header. This does not
             // bypass or override any provider rate limit.
             connection.setRequestProperty(

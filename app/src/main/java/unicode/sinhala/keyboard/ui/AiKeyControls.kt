@@ -6,6 +6,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import unicode.sinhala.keyboard.ai.ApiKeyStore
@@ -47,7 +49,7 @@ fun AiKeyControls(provider: String) {
         value = keyInput,
         onValueChange = { keyInput = it },
         label = { Text("Enter API Key") },
-        visualTransformation = PasswordVisualTransformation(),
+        visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrect = false),
         singleLine = true,
         modifier = Modifier.fillMaxWidth()
     )

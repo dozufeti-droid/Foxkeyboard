@@ -110,8 +110,8 @@ class WmTranslatePanel(
         header.addView(title, LinearLayout.LayoutParams(0, dp(38), 1f))
         val paste = button("Paste") {
             val clip = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            val copied = clip.primaryClip?.takeIf { it.itemCount > 0 }
-                ?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+            val copied = clip.primaryClip?.takeIf { it.itemCount > 0 && it.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) != true }
+                ?.getItemAt(0)?.text?.toString().orEmpty()
             if (copied.isNotBlank()) setQuery(copied.take(2500))
         }
         header.addView(paste, LinearLayout.LayoutParams(dp(61), dp(38)))
