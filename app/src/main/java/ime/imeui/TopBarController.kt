@@ -1,92 +1,70 @@
 package ime.imeui
 
-import android.graphics.Color
+import android.os.SystemClock
 import android.view.View
-import android.view.ViewGroup
-import android.widget.HorizontalScrollView
 import android.widget.TextView
-import unicode.sinhala.com.R
 
+/** The toolbar and the three equal-width suggestion cells are mutually exclusive. */
 class TopBarController(
-    private val suggestionContainer: View?,
-    private val emojiButton: View?,
-    private val clipboardButton: View? = null,
-    private val darkTheme: Boolean = false,
-    private val voiceButton: View? = null
+    private val suggestionContainer: View,
+    private val toolbarButtons: View,
+    private val clipboardButton: View
 ) {
-    private val chip: TextView? = suggestionContainer?.findViewById(R.id.chip_clipboard_suggestion)
-    private val scroll: HorizontalScrollView? = suggestionContainer?.findViewById(R.id.fox_suggestion_scroll)
-    private val words: ViewGroup? = suggestionContainer?.findViewById(R.id.fox_suggestion_words)
-    private var lastWords: List<String> = emptyList()
-    private var clipGeneration = 0
+    private var quickPaste: (() -> Unit)? = null
+    private var quickPasteExpiry = 0L
 
-    private fun pinTools() {
-        suggestionContainer?.visibility = View.VISIBLE
-        emojiButton?.visibility = View.VISIBLE
-        clipboardButton?.visibility = View.VISIBLE
-        voiceButton?.visibility = View.VISIBLE
-    }
-
-    private fun clearWords() {
-        scroll?.visibility = View.GONE
-        scroll?.scrollTo(0, 0)
-        lastWords = emptyList()
-        val container = words ?: return
-        for (i in 0 until container.childCount) {
-            container.getChildAt(i).visibility = View.GONE
+    init {
+        clipboardButton.setOnLongClickListener {
+            val action = quickPaste
+            if (action == null || SystemClock.elapsedRealtime() > quickPasteExpiry) {
+                hideClipboardSuggestion()
+                false
+            } else {
+                hideClipboardSuggestion()
+                action()
+                true
+            }
         }
     }
 
     fun showNormal() {
-        pinTools()
-        hideClipboardSuggestion()
-        clearWords()
+        suggestionContainer.visibility = View.GONE
+        toolbarButtons.visibility = View.VISIBLE
     }
 
+    // Keep the old quick paste capability without taking space away from the new toolbar.
     fun showClipboardSuggestion(text: String, onClick: (String) -> Unit) {
-        pinTools()
         if (text.isBlank()) return
-        clearWords()
-        chip?.let { view ->
-            val generation = ++clipGeneration
-            view.text = "Paste: ${text.take(160).replace("\n", " ")}"
-            view.visibility = View.VISIBLE
-            view.setOnClickListener {
-                if (generation == clipGeneration) onClick(text)
-                hideClipboardSuggestion()
-            }
-            view.postDelayed({ if (generation == clipGeneration) hideClipboardSuggestion() }, 60_000L)
-        }
+        quickPasteExpiry = SystemClock.elapsedRealtime() + 60_000L
+        quickPaste = { onClick(text) }
+        clipboardButton.contentDescription = "Clipboard. Hold to paste recent copied text"
+        val expiry = quickPasteExpiry
+        clipboardButton.postDelayed({
+            if (quickPasteExpiry == expiry) hideClipboardSuggestion()
+        }, 60_000L)
     }
 
     fun hideClipboardSuggestion() {
-        pinTools()
-        clipGeneration++
-        chip?.visibility = View.GONE
-        chip?.text = ""
-        chip?.setOnClickListener(null)
+        quickPaste = null
+        quickPasteExpiry = 0L
+        clipboardButton.contentDescription = "Clipboard"
     }
 
     fun showSuggestions(suggestions: List<String>, suggestionTextViews: List<TextView>, onClick: (String) -> Unit) {
-        pinTools()
-        val visibleWords = suggestions.filter { it.isNotBlank() }.take(suggestionTextViews.size)
+        val visibleWords = suggestions.filter { it.isNotBlank() }.distinct().take(3)
         if (visibleWords.isEmpty()) {
-            clearWords()
+            showNormal()
             return
         }
-        hideClipboardSuggestion()
-        scroll?.visibility = View.VISIBLE
-        if (lastWords != visibleWords) {
-            scroll?.scrollTo(0, 0)
-            lastWords = visibleWords.toList()
-        }
+        toolbarButtons.visibility = View.GONE
+        suggestionContainer.visibility = View.VISIBLE
         for ((i, tv) in suggestionTextViews.withIndex()) {
             val word = visibleWords.getOrNull(i).orEmpty()
-            tv.setTextColor(Color.WHITE)
             tv.text = word
-            tv.contentDescription = word
-            tv.visibility = if (word.isEmpty()) View.GONE else View.VISIBLE
-            tv.setOnClickListener { if (word.isNotEmpty()) onClick(word) }
+            tv.contentDescription = if (word.isEmpty()) null else word
+            tv.visibility = View.VISIBLE
+            tv.isEnabled = word.isNotEmpty()
+            tv.setOnClickListener(if (word.isEmpty()) null else View.OnClickListener { onClick(word) })
         }
     }
 }

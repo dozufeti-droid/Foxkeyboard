@@ -28,30 +28,48 @@
             layout="@layout/suggestion_container"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="1" />
+            android:layout_weight="1"
+            android:visibility="gone" />
 
-        <ImageView
-            android:id="@+id/btn_clipboard"
-            android:layout_width="32dp"
-            android:layout_height="match_parent"
-            android:src="@drawable/fox_toolbar_clipboard"
-            android:padding="5dp"
-            android:background="?android:selectableItemBackground"
-            android:contentDescription="Clipboard" />
+        <LinearLayout android:id="@+id/toolbar_buttons" android:layout_width="0dp"
+            android:layout_height="match_parent" android:layout_weight="1"
+            android:orientation="horizontal" android:gravity="center_vertical">
 
-        <ImageView
-            android:id="@+id/btn_emoji"
-            android:layout_width="32dp"
-            android:layout_height="match_parent"
-            android:src="@drawable/fox_toolbar_emoji"
-            android:padding="5dp"
-            android:background="?android:selectableItemBackground"
-            android:contentDescription="Emoji" />
+            <ImageView android:id="@+id/toolbar_app" android:layout_width="36dp"
+                android:layout_height="match_parent" android:padding="4dp"
+                android:scaleType="centerInside" android:src="@drawable/dkey_launcher"
+                android:background="?android:attr/selectableItemBackground"
+                android:contentDescription="Open D Key settings" />
+
+            <TextView android:id="@+id/toolbar_en" android:layout_width="0dp"
+                android:layout_height="match_parent" android:layout_weight="1"
+                android:gravity="center" android:text="En" android:textSize="15sp"
+                android:textStyle="bold" android:textColor="?attr/foreground"
+                android:contentDescription="English keyboard" />
+
+            <TextView android:id="@+id/toolbar_si" android:layout_width="0dp"
+                android:layout_height="match_parent" android:layout_weight="1"
+                android:gravity="center" android:text="සිං" android:textSize="15sp"
+                android:textStyle="bold" android:textColor="?attr/foreground"
+                android:contentDescription="Sinhala keyboard" />
+
+            <ImageView android:id="@+id/btn_emoji" android:layout_width="0dp"
+                android:layout_height="match_parent" android:layout_weight="1"
+                android:src="@drawable/fox_toolbar_emoji" android:padding="8dp"
+                android:scaleType="centerInside" android:background="?android:attr/selectableItemBackground"
+                android:contentDescription="Emoji" />
+
+            <ImageView android:id="@+id/btn_clipboard" android:layout_width="0dp"
+                android:layout_height="match_parent" android:layout_weight="1"
+                android:src="@drawable/fox_toolbar_clipboard" android:padding="8dp"
+                android:scaleType="centerInside" android:background="?android:attr/selectableItemBackground"
+                android:contentDescription="Clipboard" />
         <!-- Mic controls both dictation and language selection. -->
 <!-- Mic button is independent: tap = start/stop. -->
         <FrameLayout
             android:id="@+id/voice_container"
-            android:layout_width="36dp"
+            android:layout_width="0dp"
+            android:layout_weight="1"
             android:layout_height="match_parent"
             android:background="?android:selectableItemBackground"
             android:clickable="true"
@@ -68,8 +86,10 @@
                 android:importantForAccessibility="no" />
             <ImageView
                 android:id="@+id/btn_voice"
-                android:layout_width="match_parent"
+                android:layout_width="32dp"
                 android:layout_height="match_parent"
+                android:layout_gravity="center"
+                android:scaleType="centerInside"
                 android:src="@drawable/fox_toolbar_mic"
                 android:padding="7dp"
                 android:importantForAccessibility="no" />
@@ -92,6 +112,7 @@
                 android:focusable="false"
                 android:importantForAccessibility="no" />
         </FrameLayout>
+        </LinearLayout>
 
     </LinearLayout>
 

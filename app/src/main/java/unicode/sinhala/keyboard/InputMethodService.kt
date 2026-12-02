@@ -373,7 +373,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
     private fun showClipboardChip(text: String) {
         if (foxPrivateEditor()) { topBarController?.hideClipboardSuggestion(); return }
         topBarController?.showClipboardSuggestion(text) { pastedText ->
-            if (ClipboardHistoryManager.getItems(this).any { it.text == pastedText }) pasteLiteral(pastedText)
+            if (!foxPrivateEditor() && ClipboardHistoryManager.getItems(this).any { it.text == pastedText }) pasteLiteral(pastedText)
         }
     }
 
@@ -447,13 +447,17 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
             // Setup top bar controller with views from keyboardView and pass dark theme preference
             topBarController = TopBarController(
                 keyboardView.suggestionContainerView,
-                keyboardView.emojiButtonView,
-                keyboardView.clipboardButtonView,
-                Prefs.getDarkTheme(this),
-                keyboardView.voiceContainerView
+                keyboardView.toolbarButtonsView,
+                keyboardView.clipboardButtonView
             )
             topBarController?.showNormal()
             suggestionTextViews = keyboardView.getSuggestionTextViews()
+            keyboardView.toolbarAppView.setOnClickListener {
+                try { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                catch (e: Exception) { Toast.makeText(this, "Could not open D Key", Toast.LENGTH_SHORT).show() }
+            }
+            keyboardView.toolbarEnglishView.setOnClickListener { selectToolbarLanguage(true) }
+            keyboardView.toolbarSinhalaView.setOnClickListener { selectToolbarLanguage(false) }
             keyboardView.voiceContainerView.setOnClickListener { startOrStopFoxVoiceTyping() }
             // DKEY_TENK2026: no separate language button; hold the mic to choose.
             keyboardView.voiceContainerView.setOnLongClickListener {
@@ -592,6 +596,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
             keyboardView.toggleNumpadView(false)
         }
 
+        topBarController?.showNormal()
         checkAndShowRecentClipboardChip()
 
 
@@ -603,6 +608,8 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         if (::keyboardView.isInitialized) keyboardView.stopBackspaceRepeat()
         suggestionJob?.cancel()
+        topBarController?.showNormal()
+        topBarController?.hideClipboardSuggestion()
         foxOneTapController.cancel()
         aiTranslationJob?.cancel()
         aiSinhalaJob?.cancel()
@@ -637,6 +644,8 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
 
     override fun onFinishInputView(finishingInput: Boolean) {
         suggestionJob?.cancel()
+        topBarController?.showNormal()
+        topBarController?.hideClipboardSuggestion()
         if (::keyboardView.isInitialized) keyboardView.stopBackspaceRepeat()
         finishFoxVoiceRecognition()
         closeWmTranslationTool()
@@ -705,27 +714,66 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
     }
 
     // Local dictionary work must not block the IME's main thread.
+    private fun selectToolbarLanguage(english: Boolean) {
+        if (!keyboardReady) return
+        val enabled = Prefs.getEnabledLayouts(this)
+        val target = if (english) KeyboardLayout.ENGLISH else {
+            if (keyboardLayout != KeyboardLayout.ENGLISH && keyboardLayout in enabled) keyboardLayout
+            else if (KeyboardLayout.SINGLISH in enabled) KeyboardLayout.SINGLISH
+            else if (KeyboardLayout.WIJESEKARA in enabled) KeyboardLayout.WIJESEKARA
+            else null
+        }
+        if (target == null || target !in enabled) {
+            Toast.makeText(this, "Enable this keyboard language in D Key settings", Toast.LENGTH_SHORT).show()
+            return
+        }
+        suggestionJob?.cancel()
+        topBarController?.showNormal()
+        keyboardSymbolsActive = false
+        symbolSecondPage = false
+        mComposing = ""
+        keyboardView.toggleNumpadView(false)
+        setKeyboardLayout(target)
+        vibrate()
+    }
+
+    private fun refreshSuggestionsAfterDelete() {
+        if (!keyboardReady || !keyboardView.isLetterFaceVisible() || keyboardSymbolsActive) {
+            topBarController?.showNormal()
+            return
+        }
+        val token = runCatching {
+            currentInputConnection?.getTextBeforeCursor(50, 0)?.toString()
+                ?.takeLastWhile { !it.isWhitespace() }.orEmpty()
+        }.getOrDefault("")
+        requestSuggestionsForToken(token)
+    }
+
     private fun requestSuggestionsForToken(token: String) {
         suggestionJob?.cancel()
         val editor = currentInputConnection
         val info = currentInputEditorInfo
-        if (!suggestionsEnabled || !foxCanLearnFromEditor() || editor == null || info == null || token.isBlank()) {
+        if (!suggestionsEnabled || !foxCanLearnFromEditor() || editor == null || info == null || token.isBlank() ||
+            keyboardSymbolsActive || !keyboardView.isLetterFaceVisible() || token.none { it.isLetter() }) {
             topBarController?.showNormal()
             return
         }
+        // Show the current word immediately; fill remaining cells with local matches.
+        topBarController?.showSuggestions(listOf(token), suggestionTextViews) { onSuggestionClicked(it) }
         suggestionJob = serviceScope.launch {
             try {
                 val words = withContext(Dispatchers.IO) {
-                    suggestionEngine?.suggest(Normalizer.normalize(token, Normalizer.Form.NFC), 8).orEmpty()
+                    suggestionEngine?.suggest(Normalizer.normalize(token, Normalizer.Form.NFC), 3).orEmpty()
                 }
                 if (!isInputViewShown || currentInputEditorInfo !== info || currentInputConnection !== editor ||
-                    !foxCanLearnFromEditor()) return@launch
+                    !foxCanLearnFromEditor() || keyboardSymbolsActive || !keyboardView.isLetterFaceVisible()) return@launch
                 val current = editor.getTextBeforeCursor(50, 0)?.toString()?.takeLastWhile { !it.isWhitespace() }
                 if (current != token) return@launch
                 val display = if (keyboardLayout == KeyboardLayout.ENGLISH)
                     words.map { FoxEnglishSentenceCase.matchPrefixCase(token, it) } else words
-                if (display.isEmpty()) topBarController?.showNormal()
-                else topBarController?.showSuggestions(display, suggestionTextViews) { suggestion ->
+                val candidates = display.distinct().take(3).toMutableList()
+                if (candidates.size < 3 && token !in candidates) candidates.add(0, token)
+                topBarController?.showSuggestions(candidates, suggestionTextViews) { suggestion ->
                     onSuggestionClicked(suggestion)
                 }
             } catch (e: CancellationException) { throw e }
@@ -1451,6 +1499,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
             val output = if (keyboardLayout == KeyboardLayout.ENGLISH)
                 FoxEnglishSentenceCase.matchPrefixCase(token, suggestion) else suggestion
             if (!FoxSafeEditor.replace(ic, token, output, false)) return
+            topBarController?.showNormal()
             if (keyboardLayout == KeyboardLayout.ENGLISH && !keyboardSymbolsActive) checkAutoUnshift()
             if (foxShouldLearnFromEditor()) serviceScope.launch(Dispatchers.IO) {
                 runCatching { suggestionEngine?.recordAccepted(output, LanguageDetector.detectLanguage(output)) }
@@ -1975,6 +2024,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         }
         if (!keyboardReady) return
         if (type != Function.SHIFT) suggestionJob?.cancel()
+        if (type == Function.LANG || type == Function.PANEL || type == Function.IME) topBarController?.showNormal()
         val ic = currentInputConnection
         // Delete one visible Sinhala unit directly; never reverse the roman key history.
         try { if (type == Function.BACKSPACE && keyboardLayout == KeyboardLayout.SINGLISH &&
@@ -1989,6 +2039,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
                 lastLetter = null
                 positionFlag = ""
                 mComposing = ""
+                refreshSuggestionsAfterDelete()
                 vibrate()
                 return
             }
@@ -2111,6 +2162,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
                 updateKeyboard()
             }
         }
+        if (type == Function.BACKSPACE) refreshSuggestionsAfterDelete()
         if (keyboardLayout == KeyboardLayout.ENGLISH && !keyboardSymbolsActive &&
             (type == Function.BACKSPACE || type == Function.ACTION)) {
             if (!shift) englishManualShift = false
@@ -2133,8 +2185,8 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
             return
         }
         foxPhonetic.reset()
+        suggestionJob?.cancel()
         if (tag == " " || tag == "32") {
-            suggestionJob?.cancel()
             runCatching { rememberFoxCompletedWord() }
         }
         val ic = currentInputConnection
@@ -2169,10 +2221,9 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
             lastChar = null
             lastLetter = null
             positionFlag = ""
-            // hide suggestions on space/punctuation
-            topBarController?.showNormal()
             debouncer?.cancel()
         }
+        topBarController?.showNormal()
         checkAutoUnshift()
     }
 

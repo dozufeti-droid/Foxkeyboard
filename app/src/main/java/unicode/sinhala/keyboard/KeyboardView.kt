@@ -536,6 +536,14 @@ class KeyboardView(
     // Reuse existing key touch targets; only the face, labels and geometry change.
     fun configureReferenceFace(layout: KeyboardLayout, symbols: Boolean, second: Boolean) {
         englishLetterFace = layout == KeyboardLayout.ENGLISH && !symbols
+        val english = layout == KeyboardLayout.ENGLISH
+        binding.toolbarEn.isSelected = english
+        binding.toolbarSi.isSelected = !english
+        for (button in listOf(binding.toolbarEn, binding.toolbarSi)) {
+            button.background = if (button.isSelected)
+                AppCompatResources.getDrawable(context, R.drawable.emoji_selected) else null
+            button.alpha = if (button.isSelected) 1f else 0.72f
+        }
         val wijesekara = layout == KeyboardLayout.WIJESEKARA && !symbols
         binding.blank1.visibility = if (symbols) GONE else VISIBLE
         binding.blank2.visibility = if (symbols) GONE else VISIBLE
@@ -979,6 +987,11 @@ class KeyboardView(
 
     // Expose top bar and suggestion views for IME to control
     val topBarView: LinearLayout get() = binding.topBar
+    val toolbarButtonsView: View get() = binding.toolbarButtons
+    val toolbarAppView: View get() = binding.toolbarApp
+    val toolbarEnglishView: View get() = binding.toolbarEn
+    val toolbarSinhalaView: View get() = binding.toolbarSi
+    fun isLetterFaceVisible(): Boolean = ::binding.isInitialized && binding.keyboardRows.visibility == VISIBLE
     val emojiButtonView: ImageView get() = binding.btnEmoji
     val voiceButtonView: ImageView get() = binding.btnVoice
     val voiceContainerView: View get() = binding.voiceContainer
