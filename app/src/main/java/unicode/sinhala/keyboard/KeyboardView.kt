@@ -465,14 +465,6 @@ class KeyboardView(
             emojiGrid.layoutManager = GridLayoutManager(context, 7)
             emojiGrid.adapter = emojiAdapter
             emojiGrid.itemAnimator = null
-            emojiGrid.addOnLayoutChangeListener { v, _, top, _, bottom, _, oldTop, _, oldBottom ->
-                if (bottom - top != oldBottom - oldTop) {
-                    val row = (52 * resources.displayMetrics.density).toInt().coerceAtLeast(1)
-                    val available = (v.height - v.paddingTop).coerceAtLeast(0)
-                    val padding = if (available >= row) available % row else 0
-                    if (v.paddingBottom != padding) v.setPadding(v.paddingLeft, v.paddingTop, v.paddingRight, padding)
-                }
-            }
 
             val categoryIcons = listOf(R.drawable.emoji_cat_recent, R.drawable.ic_emoji,
                 R.drawable.emoji_cat_people, R.drawable.emoji_cat_nature,
