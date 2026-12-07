@@ -25,8 +25,10 @@ internal object FoxGeminiSmart {
     private data class Key(val slot: Int, val value: String)
     private data class Result(val text: String?, val failure: Failure?, val optional: Boolean)
     // Bound the request queue; cancelled pending work is removed immediately.
-    private val pool = ThreadPoolExecutor(3, 3, 30L, TimeUnit.SECONDS,
-        ArrayBlockingQueue<Runnable>(12)).apply { allowCoreThreadTimeOut(true) }
+    // Keep the same three request workers warm as in the original fast build.
+    // Retain the bounded queue and cancellation removal added for stability.
+    private val pool = ThreadPoolExecutor(3, 3, 0L, TimeUnit.SECONDS,
+        ArrayBlockingQueue<Runnable>(12))
     // Disconnect may block. Reuse a small bounded pool rather than starting a
     // new thread for every cancelled request; worker timeouts remain a fallback.
     private val disconnectPool = ThreadPoolExecutor(2, 2, 30L, TimeUnit.SECONDS,
@@ -54,6 +56,14 @@ internal object FoxGeminiSmart {
             listOf(model, target, original, prompt, request, keys.joinToString { it.value }, if (target == "si") "chat-hybrid-v4" else "")
                 .joinToString("\u0000").toByteArray(Charsets.UTF_8)
         ).hexDigest()
+    private fun loadKeys(c: Context): Sequence<Key> = sequence {
+        val store = ApiKeyStore(c)
+        val seen = HashSet<String>()
+        for (slot in 0..2) {
+            val key = store.load(FoxGeminiUsage.slotName(slot))?.trim().orEmpty()
+            if (key.isNotEmpty() && seen.add(key)) yield(Key(slot, key))
+        }
+    }
     private fun getCached(key: String): String? = synchronized(cache) {
         val now = android.os.SystemClock.elapsedRealtime()
         val iterator = cache.entries.iterator()
@@ -71,14 +81,15 @@ internal object FoxGeminiSmart {
         val c = context.applicationContext
         val model = rawModel.removePrefix("models/")
         require(model.matches(Regex("[A-Za-z0-9._-]+"))) { "Invalid Gemini Model ID" }
-        val store = ApiKeyStore(c)
-        val keys = (0..2).mapNotNull { n -> store.load(FoxGeminiUsage.slotName(n))?.trim()
-            ?.takeIf { it.isNotEmpty() }?.let { Key(n, it) } }.distinctBy { it.value }
-        require(keys.isNotEmpty()) { "Save an API key for Google Gemini in AI Settings" }
         val prefs = c.getSharedPreferences("prefs", Context.MODE_PRIVATE)
         val hedge = prefs.getBoolean("fox_gemini_speed_hedge", true)
         val cacheEnabled = prefs.getBoolean("fox_gemini_session_cache", false)
-        val ck = if (cacheEnabled) keyForCache(model, target, original, outgoingPrompt, request, keys) else null
+        // With cache off, only decrypt the first available key before the
+        // primary request. Backups are read lazily on explicit auth failure.
+        val cachedKeys = if (cacheEnabled) loadKeys(c).toList() else null
+        val keys = (cachedKeys?.asSequence() ?: loadKeys(c)).iterator()
+        require(keys.hasNext()) { "Save an API key for Google Gemini in AI Settings" }
+        val ck = cachedKeys?.let { keyForCache(model, target, original, outgoingPrompt, request, it) }
         if (ck != null) getCached(ck)?.let { return it }
         var result: String? = null
         try {
@@ -122,18 +133,13 @@ internal object FoxGeminiSmart {
             .getString("ai_model_Google Gemini", "").orEmpty().trim().removePrefix("models/")
         require(model.isNotBlank()) { "Set Model ID for Google Gemini in AI Settings" }
         require(model.matches(Regex("[A-Za-z0-9._-]+"))) { "Invalid Gemini Model ID" }
-        val store = ApiKeyStore(c)
-        val keys = (0..2).mapNotNull { slot ->
-            store.load(FoxGeminiUsage.slotName(slot))?.trim()?.takeIf { it.isNotEmpty() }
-                ?.let { Key(slot, it) }
-        }.distinctBy { it.value }
-        require(keys.isNotEmpty()) { "Save an API key for Google Gemini in AI Settings" }
         val prompt = FoxLanguagePrompts.forLanguage(language)
-        // Honor the existing optional short-lived in-memory cache. Exact text,
-        // target, model, prompt and credentials must match; no network warmup.
-        val cacheKey = if (c.getSharedPreferences("prefs", Context.MODE_PRIVATE)
-                .getBoolean("fox_gemini_session_cache", false))
-            keyForCache(model, language.code, original, prompt, original, keys) else null
+        val cacheEnabled = c.getSharedPreferences("prefs", Context.MODE_PRIVATE)
+            .getBoolean("fox_gemini_session_cache", false)
+        val cachedKeys = if (cacheEnabled) loadKeys(c).toList() else null
+        val keys = (cachedKeys?.asSequence() ?: loadKeys(c)).iterator()
+        require(keys.hasNext()) { "Save an API key for Google Gemini in AI Settings" }
+        val cacheKey = cachedKeys?.let { keyForCache(model, language.code, original, prompt, original, it) }
         if (cacheKey != null) getCached(cacheKey)?.let { return it }
         try {
             val answer = withTimeout(16_000L) {

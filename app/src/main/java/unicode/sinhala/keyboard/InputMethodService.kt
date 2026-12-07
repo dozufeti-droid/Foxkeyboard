@@ -507,17 +507,6 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         } catch (e: Exception) { Log.w("IME", "Paste unavailable", e) }
     }
 
-    // ChatGPT's editor may reject absolute extracted-text selection changes.
-    // Preserve the normal safe route in other apps, including WhatsApp.
-    private fun usesLocalTypingCompatibility(): Boolean =
-        currentInputEditorInfo?.packageName == "com.openai.chatgpt"
-
-    private fun replaceTypingSuffix(ic: android.view.inputmethod.InputConnection,
-                                    old: String, replacement: String): Boolean =
-        if (usesLocalTypingCompatibility())
-            FoxSafeEditor.replaceLocalTypingSuffix(ic, old, replacement)
-        else FoxSafeEditor.replace(ic, old, replacement, false, snapshotHint = 256)
-
     private fun commitWijesekaraChar(char: String) {
         val ic = currentInputConnection ?: return
         // A user-selected range is a fresh input, not part of the prior letter.
@@ -525,7 +514,8 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
             ic.commitText(char, 1)
             return
         }
-        val before = ic.getTextBeforeCursor(1, 0)?.toString() ?: ""
+        val prefix = ic.getTextBeforeCursor(65, 0)?.toString().orEmpty()
+        val before = prefix.takeLast(1)
 
         val composed = when (before + char) {
             "අැ" -> "ඇ"
@@ -544,9 +534,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         }
 
         if (composed != null) {
-            // Verify the actual previous letter and replace it in one commit.
-            // If the editor cannot provide a verified range, retain the original.
-            replaceTypingSuffix(ic, before, composed)
+            FoxSafeEditor.replaceLocalTypingSuffix(ic, prefix, before, composed)
         } else {
             // Otherwise, just commit the character the user typed.
             ic.commitText(char, 1)
@@ -1742,12 +1730,8 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
                 ic.commitText(edit.insert, 1)
             } else {
                 val old = FoxCodePointDeletion.suffix(before, edit.removeCodePoints)
-                if (old.isNullOrEmpty() || !ic.getSelectedText(0).isNullOrEmpty() ||
-                    ic.getTextBeforeCursor(old.length, 0)?.toString() != old) false
-                else if (edit.insert.isEmpty()) {
-                    // Genuine deletion is a single operation, not a replacement.
-                    FoxCodePointDeletion.deleteBeforeCursor(ic, edit.removeCodePoints)
-                } else replaceTypingSuffix(ic, old, edit.insert)
+                if (old.isNullOrEmpty()) false
+                else FoxSafeEditor.replaceLocalTypingSuffix(ic, before, old, edit.insert)
             }
             if (!accepted) foxPhonetic.reset()
         } catch (e: Exception) {

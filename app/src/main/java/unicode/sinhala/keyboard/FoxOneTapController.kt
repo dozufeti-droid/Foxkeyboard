@@ -121,17 +121,10 @@ class FoxOneTapController(
                 // A callback might arrive after the user switched apps, selected
                 // a different draft, or typed another character. Never overwrite it.
                 if (currentInfo() !== info || currentEditor() !== editor) return@launch
-                val unchanged = if (selected != null) {
-                    editor.getSelectedText(0)?.toString() == selected
-                } else {
-                    editor.getTextBeforeCursor(original.length, 0)?.toString() == original
-                }
-                if (!unchanged || !draftContext.matches(editor)) {
-                    row.text = "$flag Draft changed; tap again"
-                    return@launch
-                }
+                // The guarded replacement already checks the captured context
+                // and the exact original text; avoid a duplicate IPC round trip.
                 if (!FoxSafeEditor.replace(editor, original, translated, selected != null, draftContext)) {
-                    row.text = "$flag Editor rejected replacement"
+                    row.text = "$flag Draft changed or editor rejected; retry"
                     return@launch
                 }
                 val elapsed = (SystemClock.elapsedRealtime() - startedMs) / 1000.0

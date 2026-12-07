@@ -56,34 +56,40 @@ internal object FoxSafeEditor {
     }
 
     /**
-     * Compatibility path only for short local typing edits in editors that
-     * cannot reliably expose ExtractedText/absolute selections. Never used
-     * for translation or clipboard replacement.
+     * Local phonetic typing only: use the old short delete/commit batch instead
+     * of extracted-text selection changes or reads between deletion and commit.
+     * Custom editors may report a stale snapshot until the batch ends.
+     * Never use this path for AI translations, suggestions or clipboard text.
      */
-    fun replaceLocalTypingSuffix(ic: InputConnection, original: String, replacement: String): Boolean {
-        if (original.isEmpty() || original.length > 16 || replacement.isEmpty() ||
-            replacement.length > 32) return false
+    fun replaceLocalTypingSuffix(ic: InputConnection, before: String,
+                                 original: String, replacement: String): Boolean {
+        if (original.isEmpty() || !before.endsWith(original) ||
+            original.length > 256 || replacement.length > 256) return false
+        val points = original.codePointCount(0, original.length)
+        if (FoxCodePointDeletion.suffix(before, points) != original) return false
         return try {
-            if (!ic.finishComposingText() || !ic.getSelectedText(0).isNullOrEmpty()) return false
-            val before = ic.getTextBeforeCursor(64 + original.length, 0)?.toString() ?: return false
-            val after = ic.getTextAfterCursor(32, 0)?.toString() ?: return false
-            if (!before.endsWith(original)) return false
-            val prefix = before.dropLast(original.length).takeLast(64)
-            fun unchangedAfterDelete(): Boolean =
-                ic.getSelectedText(0).isNullOrEmpty() &&
-                    ic.getTextBeforeCursor(64, 0)?.toString() == prefix &&
-                    ic.getTextAfterCursor(32, 0)?.toString() == after
+            if (!ic.getSelectedText(0).isNullOrEmpty()) return false
+            // Verify the small suffix immediately before the batch.
+            if (ic.getTextBeforeCursor(original.length, 0)?.toString() != original) return false
             ic.beginBatchEdit()
+            var deleted = false
+            var accepted = false
             try {
-                if (!ic.deleteSurroundingText(original.length, 0)) return false
-                if (!unchangedAfterDelete()) return false
-                val accepted = runCatching { ic.commitText(replacement, 1) }.getOrDefault(false)
-                if (!accepted && unchangedAfterDelete()) {
-                    // Best-effort recovery only while the cursor/context is still ours.
+                deleted = FoxCodePointDeletion.deleteBeforeCursor(ic, points)
+                if (!deleted) return false
+                accepted = replacement.isEmpty() ||
+                    runCatching { ic.commitText(replacement, 1) }.getOrDefault(false)
+            } finally { runCatching { ic.endBatchEdit() } }
+            if (deleted && !accepted) {
+                // Do not restore blindly: only attempt recovery if the editor
+                // confirms the cursor is still at the verified prior prefix.
+                val prefix = before.dropLast(original.length).takeLast(64)
+                if (prefix.isNotEmpty() && ic.getSelectedText(0).isNullOrEmpty() &&
+                    ic.getTextBeforeCursor(64, 0)?.toString() == prefix) {
                     runCatching { ic.commitText(original, 1) }
                 }
-                accepted
-            } finally { runCatching { ic.endBatchEdit() } }
+            }
+            accepted
         } catch (_: Exception) { false }
     }
 
