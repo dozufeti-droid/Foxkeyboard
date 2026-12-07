@@ -5,6 +5,9 @@ import android.content.SharedPreferences
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.ScheduledThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import unicode.sinhala.keyboard.security.FoxKeystoreCipher
 
 data class ClipboardItem(
@@ -27,21 +30,37 @@ object ClipboardHistoryManager {
     private const val MAX_CLIP_CHARS = 64_000
     private const val MAX_TOTAL_CHARS = 512_000
     private const val UNPINNED_EXPIRATION_MS = 12 * 60 * 60 * 1000L
-    private val expiryHandler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
-    private var expiryTask: Runnable? = null
+    // Expiry can perform JSON serialization, encryption and preference writes.
+    // Keep it off the IME main thread; cancelled timers are removed from the queue.
+    private val expiryExecutor by lazy {
+        ScheduledThreadPoolExecutor(1).apply { removeOnCancelPolicy = true }
+    }
+    private var expiryTask: ScheduledFuture<*>? = null
+    private var scheduledDeadline: Long? = null
     private var cachedItems: List<ClipboardItem>? = null
 
     // Run cleanup while the IME process is alive; getItems also purges on next start.
     private fun scheduleExpiry(context: Context, items: List<ClipboardItem>, retry: Boolean = false) {
-        expiryTask?.let { expiryHandler.removeCallbacks(it) }
+        val now = System.currentTimeMillis()
+        val next = items.asSequence().filterNot { it.isPinned }
+            .minOfOrNull { it.expiryStart + UNPINNED_EXPIRATION_MS }
+        val deadline = if (retry) now + 60_000L else next
+        if (deadline == scheduledDeadline && expiryTask?.isDone == false) return
+        expiryTask?.cancel(false)
         expiryTask = null
-        val next = items.filterNot { it.isPinned }.minOfOrNull { it.expiryStart + UNPINNED_EXPIRATION_MS }
-        if (next == null && !retry) return
+        scheduledDeadline = deadline
+        if (deadline == null) return
         val app = context.applicationContext
-        val task = Runnable { getItems(app) }
-        expiryTask = task
-        val delay = if (retry) 60_000L else (next!! - System.currentTimeMillis()).coerceAtLeast(1L)
-        expiryHandler.postDelayed(task, delay)
+        expiryTask = expiryExecutor.schedule({
+            synchronized(this) {
+                // An older task may have started just before cancellation.
+                if (scheduledDeadline == deadline) {
+                    scheduledDeadline = null
+                    expiryTask = null
+                    getItems(app)
+                }
+            }
+        }, (deadline - now).coerceAtLeast(1L), TimeUnit.MILLISECONDS)
     }
 
     private fun getPrefs(context: Context): SharedPreferences {

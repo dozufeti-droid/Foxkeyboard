@@ -804,7 +804,10 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
             try {
                 kotlinx.coroutines.delay(35L)
                 val words = withContext(Dispatchers.IO) {
-                    suggestionEngine?.suggest(Normalizer.normalize(token, Normalizer.Form.NFC), 3).orEmpty()
+                    suggestionEngine?.let { engine ->
+                        engine.initializeIfNeeded()
+                        engine.suggest(token, 3)
+                    }.orEmpty()
                 }
                 if (!isInputViewShown || currentInputEditorInfo !== info || currentInputConnection !== editor ||
                     !foxCanLearnFromEditor() || keyboardSymbolsActive || !keyboardView.isLetterFaceVisible()) return@launch

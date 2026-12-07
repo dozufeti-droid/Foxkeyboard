@@ -844,12 +844,19 @@ class KeyboardView(
 
     private fun applySharedPanelHeight() {
         val height = rowHeight * 4 + if (binding.emojiView.root.visibility == VISIBLE) dpEmoji(40) else 0
-        if (binding.keyboardBody.layoutParams.height != height) binding.keyboardBody.layoutParams.height = height
-        for (face in listOf(binding.keyboardRows, binding.emojiView.root, binding.clipboardView.root, binding.numpadView.root)) {
-            face.layoutParams.height = android.view.ViewGroup.LayoutParams.MATCH_PARENT
-            face.requestLayout()
+        var changed = false
+        if (binding.keyboardBody.layoutParams.height != height) {
+            binding.keyboardBody.layoutParams.height = height
+            changed = true
         }
-        binding.keyboardBody.requestLayout()
+        for (face in listOf(binding.keyboardRows, binding.emojiView.root, binding.clipboardView.root, binding.numpadView.root)) {
+            if (face.layoutParams.height != android.view.ViewGroup.LayoutParams.MATCH_PARENT) {
+                face.layoutParams.height = android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                face.requestLayout()
+                changed = true
+            }
+        }
+        if (changed) binding.keyboardBody.requestLayout()
     }
 
     private fun showToolbarButtons() {
