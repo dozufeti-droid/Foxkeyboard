@@ -5,11 +5,12 @@ import android.view.inputmethod.InputConnection
 
 /** Never delete a draft before its replacement has been accepted by the editor. */
 internal object FoxSafeEditor {
-    private fun snapshot(ic: InputConnection) = ic.getExtractedText(
-        ExtractedTextRequest().apply { hintMaxChars = 100_000 }, 0)
+    private fun snapshot(ic: InputConnection, hint: Int = 100_000) = ic.getExtractedText(
+        ExtractedTextRequest().apply { hintMaxChars = hint }, 0)
 
     fun replace(ic: InputConnection, original: String, replacement: String, selected: Boolean,
-                expectedContext: FoxDraftContext? = null, following: String = ""): Boolean {
+                expectedContext: FoxDraftContext? = null, following: String = "",
+                snapshotHint: Int = 100_000): Boolean {
         if (original.isEmpty() || replacement.isEmpty()) return false
         return try {
             if (!ic.finishComposingText()) return false
@@ -19,7 +20,7 @@ internal object FoxSafeEditor {
                 return ic.commitText(replacement, 1)
             }
             if (!ic.getSelectedText(0).isNullOrEmpty()) return false
-            val snap = snapshot(ic) ?: return false
+            val snap = snapshot(ic, snapshotHint) ?: return false
             val text = snap.text?.toString() ?: return false
             val end = snap.selectionEnd
             val start = end - original.length

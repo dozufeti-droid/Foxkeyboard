@@ -20,4 +20,9 @@ class FoxCodePointDeletionTest {
         assertNull(FoxCodePointDeletion.utf16UnitsBefore("a", -1))
         assertEquals(0, FoxCodePointDeletion.utf16UnitsBefore("", 0))
     }
+    @Test fun exactSuffixPreservesSurrogatePair() {
+        assertEquals("😀", FoxCodePointDeletion.suffix("a😀", 1))
+        assertEquals("ක්", FoxCodePointDeletion.suffix("අක්", 2))
+        assertNull(FoxCodePointDeletion.suffix("a", 2))
+    }
 }

@@ -509,6 +509,11 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
 
     private fun commitWijesekaraChar(char: String) {
         val ic = currentInputConnection ?: return
+        // A user-selected range is a fresh input, not part of the prior letter.
+        if (!ic.getSelectedText(0).isNullOrEmpty()) {
+            ic.commitText(char, 1)
+            return
+        }
         val before = ic.getTextBeforeCursor(1, 0)?.toString() ?: ""
 
         val composed = when (before + char) {
@@ -528,9 +533,9 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         }
 
         if (composed != null) {
-            // If we have a composition, delete the previous character and commit the new one.
-            ic.deleteSurroundingText(1, 0)
-            ic.commitText(composed, 1)
+            // Verify the actual previous letter and replace it in one commit.
+            // If the editor cannot provide a verified range, retain the original.
+            FoxSafeEditor.replace(ic, before, composed, false, snapshotHint = 256)
         } else {
             // Otherwise, just commit the character the user typed.
             ic.commitText(char, 1)
@@ -1094,8 +1099,22 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
             return
         }
         try {
+            val originInfo = currentInputEditorInfo ?: run { finishFoxVoiceRecognition(); return }
+            val originEditor = currentInputConnection ?: run { finishFoxVoiceRecognition(); return }
             val recognizer = SpeechRecognizer.createSpeechRecognizer(this)
             foxVoiceRecognizer = recognizer
+            var roundFinished = false
+            fun acceptTerminalCallback(): Boolean {
+                if (roundFinished || !serviceJob.isActive || !foxVoiceListening ||
+                    session != foxVoiceSession || foxVoiceRecognizer !== recognizer) return false
+                roundFinished = true
+                if (currentInputEditorInfo !== originInfo || currentInputConnection !== originEditor ||
+                    !isInputViewShown || !foxCanDictate()) {
+                    finishFoxVoiceRecognition()
+                    return false
+                }
+                return true
+            }
             recognizer.setRecognitionListener(object : RecognitionListener {
                 override fun onReadyForSpeech(params: Bundle?) { }
                 override fun onBeginningOfSpeech() { }
@@ -1105,8 +1124,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
                 override fun onPartialResults(partialResults: Bundle?) { }
                 override fun onEvent(eventType: Int, params: Bundle?) { }
                 override fun onError(error: Int) {
-                    if (!foxVoiceListening || session != foxVoiceSession ||
-                        foxVoiceRecognizer !== recognizer) return
+                    if (!acceptTerminalCallback()) return
                     when (error) {
                         SpeechRecognizer.ERROR_NO_MATCH,
                         SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
@@ -1134,12 +1152,11 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
                     }
                 }
                 override fun onResults(results: Bundle?) {
-                    if (!foxVoiceListening || session != foxVoiceSession ||
-                        foxVoiceRecognizer !== recognizer) return
+                    if (!acceptTerminalCallback()) return
                     val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                         ?.firstOrNull()?.trim().orEmpty()
                     if (spoken.isNotBlank() && foxCanDictate()) {
-                        runCatching { currentInputConnection?.commitText("$spoken ", 1) }
+                        runCatching { originEditor.commitText("$spoken ", 1) }
                     }
                     foxVoiceFailures = 0
                     scheduleFoxVoiceRound(session, 420L)
@@ -1702,27 +1719,29 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
     private fun hasPositionChanged(): Boolean =
         currentInputConnection?.getTextBeforeCursor(5, 0)?.toString() != positionFlag
 
-    // Apply the minimum changed Unicode suffix in one editor batch.
-    // The compositor never touches selection/clipboard/translation services.
+    // A replacement must not erase its old text before a new commit succeeds.
     private fun applyFoxPhoneticEdit(
         ic: android.view.inputmethod.InputConnection,
-        edit: FoxPhoneticComposer.Edit
+        edit: FoxPhoneticComposer.Edit,
+        before: String
     ) {
         if (edit.removeCodePoints == 0 && edit.insert.isEmpty()) return
-        ic.beginBatchEdit()
         try {
-            if (edit.removeCodePoints > 0) {
-                if (!FoxCodePointDeletion.deleteBeforeCursor(ic, edit.removeCodePoints)) {
-                    foxPhonetic.reset()
-                    return
-                }
+            val accepted = if (edit.removeCodePoints == 0) {
+                ic.commitText(edit.insert, 1)
+            } else {
+                val old = FoxCodePointDeletion.suffix(before, edit.removeCodePoints)
+                if (old.isNullOrEmpty() || !ic.getSelectedText(0).isNullOrEmpty() ||
+                    ic.getTextBeforeCursor(old.length, 0)?.toString() != old) false
+                else if (edit.insert.isEmpty()) {
+                    // Genuine deletion is a single operation, not a replacement.
+                    FoxCodePointDeletion.deleteBeforeCursor(ic, edit.removeCodePoints)
+                } else FoxSafeEditor.replace(ic, old, edit.insert, false, snapshotHint = 256)
             }
-            if (edit.insert.isNotEmpty() && !ic.commitText(edit.insert, 1)) foxPhonetic.reset()
+            if (!accepted) foxPhonetic.reset()
         } catch (e: Exception) {
             foxPhonetic.reset()
             Log.w("FoxPhonetic", "Could not apply phonetic edit", e)
-        } finally {
-            ic.endBatchEdit()
         }
     }
 
@@ -1736,7 +1755,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
                 val before = ic.getTextBeforeCursor(256, 0)?.toString().orEmpty()
                 val edit = foxPhonetic.type(input, before)
                 if (edit != null) {
-                    applyFoxPhoneticEdit(ic, edit)
+                    applyFoxPhoneticEdit(ic, edit, before)
                     return
                 }
             } catch (e: Exception) {
@@ -2153,8 +2172,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         val ic = currentInputConnection
         if (ic != null) {
             try {
-                ic.commitText(tag, 1)
-                EmojiData.addRecentEmoji(this, tag)
+                if (ic.commitText(tag, 1)) EmojiData.addRecentEmoji(this, tag)
             } catch (t: Throwable) {
                 Log.e("IME", "emoji commit failed", t)
             }

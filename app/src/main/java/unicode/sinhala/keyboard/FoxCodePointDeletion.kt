@@ -16,6 +16,10 @@ internal object FoxCodePointDeletion {
         return editor.deleteSurroundingText(units, 0)
     }
 
+    /** Return the exact suffix, without splitting a surrogate pair. */
+    fun suffix(text: String, count: Int): String? =
+        utf16UnitsBefore(text, count)?.let { text.takeLast(it) }
+
     /** Return null when the requested suffix is incomplete or malformed. */
     fun utf16UnitsBefore(text: CharSequence, count: Int): Int? {
         if (count < 0) return null
