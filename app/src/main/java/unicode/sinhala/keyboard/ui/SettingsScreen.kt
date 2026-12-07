@@ -3,20 +3,21 @@ package unicode.sinhala.keyboard.ui
 import android.content.Context
 import android.content.SharedPreferences
 import android.widget.Toast
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import unicode.sinhala.keyboard.ai.FoxTargetLanguage
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import ime.suggest.FoxPersonalDictionary
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -84,29 +85,37 @@ fun SettingsScreen(onOpenAiSettings: () -> Unit) {
             onClick = onOpenAiSettings
         )
 
-        Box {
-            PreferenceItem(
-                title = "Translation Language",
-                summary = targetLanguage.buttonLabel,
-                onClick = { targetMenuOpen = true }
-            )
-            DropdownMenu(
-                expanded = targetMenuOpen,
-                onDismissRequest = { targetMenuOpen = false },
-                modifier = Modifier.heightIn(max = 360.dp)
-            ) {
-                FoxTargetLanguage.values().forEach { language ->
-                    DropdownMenuItem(
-                        text = { Text(language.buttonLabel + if (language == targetLanguage) "  ✓" else "") },
-                        onClick = {
-                            targetLanguage = language
-                            FoxTargetLanguage.select(context, language)
-                            targetMenuOpen = false
-                        }
-                    )
+        Surface(
+            onClick = { targetMenuOpen = true },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surface
+        ) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Surface(shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer) {
+                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                        Text(targetLanguage.flag, style = MaterialTheme.typography.headlineSmall)
+                    }
                 }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Translation Language", style = MaterialTheme.typography.titleMedium)
+                    Text(targetLanguage.label, style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text("⌄", style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.primary)
             }
         }
+
+        if (targetMenuOpen) TranslationLanguageSheet(targetLanguage,
+            onDismiss = { targetMenuOpen = false },
+            onSelect = { language ->
+                if (language != targetLanguage) FoxTargetLanguage.select(context, language)
+                targetLanguage = language
+                targetMenuOpen = false
+            })
 
         SettingsCategory(title = "Appearance & Theme")
 
@@ -218,6 +227,64 @@ fun SettingsScreen(onOpenAiSettings: () -> Unit) {
                 Toast.makeText(context, "Clipboard history cleared", Toast.LENGTH_SHORT).show()
             }
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TranslationLanguageSheet(
+    selected: FoxTargetLanguage,
+    onDismiss: () -> Unit,
+    onSelect: (FoxTargetLanguage) -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Translation language", style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.weight(1f))
+                TextButton(onClick = onDismiss) { Text("Close") }
+            }
+            Text("Choose one language for your keyboard's translation button.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(16.dp))
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                contentPadding = PaddingValues(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(FoxTargetLanguage.values().toList(), key = { it.code }) { language ->
+                    val active = language == selected
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (active) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
+                        border = BorderStroke(1.dp, if (active) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth().selectable(
+                            selected = active, role = Role.RadioButton,
+                            onClick = { onSelect(language) })
+                    ) {
+                        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Text(language.flag, style = MaterialTheme.typography.headlineSmall)
+                            Column(Modifier.weight(1f)) {
+                                Text(language.label, style = MaterialTheme.typography.titleMedium)
+                                Text(if (active) "Selected" else if (language == FoxTargetLanguage.KOREAN)
+                                    "Papago" else "Gemini",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            RadioButton(selected = active, onClick = null)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

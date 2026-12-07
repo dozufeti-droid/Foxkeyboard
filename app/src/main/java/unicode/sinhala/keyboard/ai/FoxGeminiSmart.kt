@@ -33,8 +33,18 @@ internal object FoxGeminiSmart {
         ArrayBlockingQueue<Runnable>(12), ThreadPoolExecutor.DiscardPolicy())
         .apply { allowCoreThreadTimeOut(true) }
     private val invalidKeysUntil = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private fun ByteArray.hexDigest(): String {
+        val alphabet = "0123456789abcdef"
+        return buildString(size * 2) {
+            for (byte in this@hexDigest) {
+                val n = byte.toInt() and 255
+                append(alphabet[n ushr 4])
+                append(alphabet[n and 15])
+            }
+        }
+    }
     private fun keyFingerprint(key: String): String = java.security.MessageDigest.getInstance("SHA-256")
-        .digest(key.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it.toInt() and 255) }
+        .digest(key.toByteArray(Charsets.UTF_8)).hexDigest()
     private data class Cached(val text: String, val at: Long)
     private val cache = object : LinkedHashMap<String, Cached>(48, .75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Cached>?): Boolean = size > 48
@@ -43,7 +53,7 @@ internal object FoxGeminiSmart {
         java.security.MessageDigest.getInstance("SHA-256").digest(
             listOf(model, target, original, prompt, request, keys.joinToString { it.value }, if (target == "si") "chat-hybrid-v4" else "")
                 .joinToString("\u0000").toByteArray(Charsets.UTF_8)
-        ).joinToString("") { "%02x".format(it.toInt() and 255) }
+        ).hexDigest()
     private fun getCached(key: String): String? = synchronized(cache) {
         val now = android.os.SystemClock.elapsedRealtime()
         val iterator = cache.entries.iterator()
@@ -119,8 +129,14 @@ internal object FoxGeminiSmart {
         }.distinctBy { it.value }
         require(keys.isNotEmpty()) { "Save an API key for Google Gemini in AI Settings" }
         val prompt = FoxLanguagePrompts.forLanguage(language)
+        // Honor the existing optional short-lived in-memory cache. Exact text,
+        // target, model, prompt and credentials must match; no network warmup.
+        val cacheKey = if (c.getSharedPreferences("prefs", Context.MODE_PRIVATE)
+                .getBoolean("fox_gemini_session_cache", false))
+            keyForCache(model, language.code, original, prompt, original, keys) else null
+        if (cacheKey != null) getCached(cacheKey)?.let { return it }
         try {
-            return withTimeout(16_000L) {
+            val answer = withTimeout(16_000L) {
                 var last: Failure? = null
                 for (key in keys) {
                     currentCoroutineContext().ensureActive()
@@ -141,6 +157,8 @@ internal object FoxGeminiSmart {
                 }
                 throw last ?: Failure(Fault.AUTH, "Gemini API key or permissions rejected")
             }
+            if (cacheKey != null) cacheResult(cacheKey, answer)
+            return answer
         } catch (e: TimeoutCancellationException) {
             currentCoroutineContext().ensureActive()
             throw Failure(Fault.NETWORK, "Gemini connection timed out; retry")

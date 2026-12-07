@@ -55,6 +55,38 @@ internal object FoxSafeEditor {
         } catch (_: Exception) { false }
     }
 
+    /**
+     * Compatibility path only for short local typing edits in editors that
+     * cannot reliably expose ExtractedText/absolute selections. Never used
+     * for translation or clipboard replacement.
+     */
+    fun replaceLocalTypingSuffix(ic: InputConnection, original: String, replacement: String): Boolean {
+        if (original.isEmpty() || original.length > 16 || replacement.isEmpty() ||
+            replacement.length > 32) return false
+        return try {
+            if (!ic.finishComposingText() || !ic.getSelectedText(0).isNullOrEmpty()) return false
+            val before = ic.getTextBeforeCursor(64 + original.length, 0)?.toString() ?: return false
+            val after = ic.getTextAfterCursor(32, 0)?.toString() ?: return false
+            if (!before.endsWith(original)) return false
+            val prefix = before.dropLast(original.length).takeLast(64)
+            fun unchangedAfterDelete(): Boolean =
+                ic.getSelectedText(0).isNullOrEmpty() &&
+                    ic.getTextBeforeCursor(64, 0)?.toString() == prefix &&
+                    ic.getTextAfterCursor(32, 0)?.toString() == after
+            ic.beginBatchEdit()
+            try {
+                if (!ic.deleteSurroundingText(original.length, 0)) return false
+                if (!unchangedAfterDelete()) return false
+                val accepted = runCatching { ic.commitText(replacement, 1) }.getOrDefault(false)
+                if (!accepted && unchangedAfterDelete()) {
+                    // Best-effort recovery only while the cursor/context is still ours.
+                    runCatching { ic.commitText(original, 1) }
+                }
+                accepted
+            } finally { runCatching { ic.endBatchEdit() } }
+        } catch (_: Exception) { false }
+    }
+
     fun moveCursor(ic: InputConnection, right: Boolean): Boolean {
         return try {
             val snap = snapshot(ic) ?: return false
