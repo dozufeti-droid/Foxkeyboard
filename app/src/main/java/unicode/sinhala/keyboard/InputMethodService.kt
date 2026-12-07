@@ -795,14 +795,18 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
                 val candidates = display.distinct().take(3).toMutableList()
                 if (candidates.size < 3 && token !in candidates) candidates.add(0, token)
                 topBarController?.showSuggestions(candidates, suggestionTextViews) { suggestion ->
-                    onSuggestionClicked(token, suggestion)
+                    if (currentInputEditorInfo === info && currentInputConnection === editor)
+                        onSuggestionClicked(token, suggestion)
                 }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) {
                 if (currentInputEditorInfo === info && currentInputConnection === editor &&
                     keyboardView.isLetterFaceVisible() && !keyboardSymbolsActive && foxCanLearnFromEditor()) {
                     val current = runCatching { editor.getTextBeforeCursor(50, 0)?.toString()?.takeLastWhile { !it.isWhitespace() } }.getOrNull()
-                    if (current == token) topBarController?.showSuggestions(listOf(token), suggestionTextViews) { onSuggestionClicked(token, it) }
+                    if (current == token) topBarController?.showSuggestions(listOf(token), suggestionTextViews) {
+                        if (currentInputEditorInfo === info && currentInputConnection === editor)
+                            onSuggestionClicked(token, it)
+                    }
                 }
             }
         }
@@ -1551,21 +1555,19 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
             }
             val output = if (keyboardLayout == KeyboardLayout.ENGLISH)
                 FoxEnglishSentenceCase.matchPrefixCase(token, suggestion) else suggestion
-            val suffix = FoxSuggestionCompletion.suffix(token, output)
-            // Most candidates are prefix completions: append only the missing
-            // letters. No extracted-text support or deletion is required.
-            val accepted = if (suffix != null) {
-                if (suffix.isEmpty()) true
-                else {
-                    ic.finishComposingText()
-                    if (!ic.getSelectedText(0).isNullOrEmpty() ||
-                        ic.getTextBeforeCursor(token.length, 0)?.toString() != token) false
-                    else ic.commitText(suffix, 1)
-                }
+            val after = ic.getTextAfterCursor(FoxSuggestionCompletion.RIGHT_CONTEXT_LIMIT, 0)
+                ?.toString() ?: return
+            val plan = FoxSuggestionCompletion.plan(token, output, after) ?: return
+            if (!ic.finishComposingText() || !ic.getSelectedText(0).isNullOrEmpty() ||
+                ic.getTextBeforeCursor(token.length, 0)?.toString() != token ||
+                ic.getTextAfterCursor(FoxSuggestionCompletion.RIGHT_CONTEXT_LIMIT, 0)?.toString() != after) return
+            // Fast path: commit missing letters plus the separator in one call.
+            // For a word in the middle of a draft, replace a verified range
+            // rather than deleting text before attempting an insert.
+            val accepted = if (plan.append != null) {
+                plan.append.isEmpty() || ic.commitText(plan.append, 1)
             } else {
-                // Preserve the guarded replacement path for non-prefix casing.
-                if (!output.startsWith(token, ignoreCase = true)) false
-                else FoxSafeEditor.replace(ic, token, output, false)
+                FoxSafeEditor.replace(ic, token, plan.replacement, false, following = plan.following)
             }
             if (!accepted) return
             foxPhonetic.reset()

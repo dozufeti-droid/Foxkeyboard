@@ -9,13 +9,13 @@ internal object FoxSafeEditor {
         ExtractedTextRequest().apply { hintMaxChars = 100_000 }, 0)
 
     fun replace(ic: InputConnection, original: String, replacement: String, selected: Boolean,
-                expectedContext: FoxDraftContext? = null): Boolean {
+                expectedContext: FoxDraftContext? = null, following: String = ""): Boolean {
         if (original.isEmpty() || replacement.isEmpty()) return false
         return try {
             if (!ic.finishComposingText()) return false
             if (expectedContext != null && !expectedContext.matches(ic)) return false
             if (selected) {
-                if (ic.getSelectedText(0)?.toString() != original) return false
+                if (following.isNotEmpty() || ic.getSelectedText(0)?.toString() != original) return false
                 return ic.commitText(replacement, 1)
             }
             if (!ic.getSelectedText(0).isNullOrEmpty()) return false
@@ -26,14 +26,19 @@ internal object FoxSafeEditor {
             if (snap.partialStartOffset != -1 || snap.selectionStart != end ||
                 start < 0 || end > text.length || text.substring(start, end) != original ||
                 ic.getTextBeforeCursor(original.length, 0)?.toString() != original) return false
+            if (following.length > text.length - end ||
+                text.substring(end, end + following.length) != following ||
+                (following.isNotEmpty() && ic.getTextAfterCursor(following.length, 0)?.toString() != following)) return false
+            val expectedSelection = original + following
             val absoluteEnd = snap.startOffset + end
+            val replacementEnd = absoluteEnd + following.length
             ic.beginBatchEdit()
             var selectionSet = false
             var accepted = false
             try {
-                if (!ic.setSelection(snap.startOffset + start, absoluteEnd)) return false
+                if (!ic.setSelection(snap.startOffset + start, replacementEnd)) return false
                 selectionSet = true
-                if (ic.getSelectedText(0)?.toString() != original) return false
+                if (ic.getSelectedText(0)?.toString() != expectedSelection) return false
                 accepted = ic.commitText(replacement, 1)
                 accepted
             } finally {
@@ -41,7 +46,7 @@ internal object FoxSafeEditor {
                 // made by the app/user. A cleanup exception must not turn a
                 // successful commit into a reported failure.
                 if (selectionSet && !accepted) runCatching {
-                    if (ic.getSelectedText(0)?.toString() == original)
+                    if (ic.getSelectedText(0)?.toString() == expectedSelection)
                         ic.setSelection(absoluteEnd, absoluteEnd)
                 }
                 runCatching { ic.endBatchEdit() }
