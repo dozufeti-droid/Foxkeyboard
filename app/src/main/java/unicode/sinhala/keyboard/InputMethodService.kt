@@ -382,6 +382,17 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         }
 
         aiSinhalaJob?.cancel()
+        val originInfo = currentInputEditorInfo ?: return
+        val originEditor = currentInputConnection ?: return
+        fun sameClipboard(): Boolean {
+            if (currentInputEditorInfo !== originInfo || currentInputConnection !== originEditor ||
+                foxPrivateEditor()) return false
+            return runCatching {
+                clipboardManager?.primaryClip
+                    ?.takeIf { it.itemCount > 0 && it.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) != true }
+                    ?.getItemAt(0)?.text?.toString()?.trim() == source
+            }.getOrDefault(false)
+        }
         aiSinhalaSource = source
         aiSinhalaResult = null
 
@@ -408,6 +419,14 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
                 }
 
                 if (aiSinhalaSource != source) return@launch
+                if (!sameClipboard()) {
+                    aiSinhalaSource = null
+                    aiSinhalaResult = null
+                    output.text = "Clipboard changed. Tap to translate again."
+                    button.text = "🇱🇰 Sinhala"
+                    panel.visibility = View.GONE
+                    return@launch
+                }
 
                 aiSinhalaResult = translation
                 output.text = translation
@@ -418,6 +437,13 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
                 throw e
             } catch (e: Exception) {
                 if (aiSinhalaSource != source) return@launch
+                if (!sameClipboard()) {
+                    aiSinhalaSource = null
+                    aiSinhalaResult = null
+                    panel.visibility = View.GONE
+                    button.text = "🇱🇰 Sinhala"
+                    return@launch
+                }
                 val reason = e.message.orEmpty()
                 output.text = when {
                     provider == "Google Web Translate" ->
@@ -442,7 +468,8 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         topBarController?.showClipboardSuggestion(text) { pastedText ->
             if (!canAccessClipboardHistory()) return@showClipboardSuggestion
             val info = currentInputEditorInfo
-            val editor = currentInputConnection
+            val editor = currentInputConnection ?: return@showClipboardSuggestion
+            val draftContext = FoxDraftContext.capture(editor) ?: return@showClipboardSuggestion
             val uiGeneration = clipboardUiGeneration
             val storageGeneration = ClipboardHistoryManager.generation()
             serviceScope.launch {
@@ -456,7 +483,8 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
                 if (exists && uiGeneration == clipboardUiGeneration &&
                     storageGeneration == ClipboardHistoryManager.generation() &&
                     currentInputEditorInfo === info && currentInputConnection === editor &&
-                    canAccessClipboardHistory() && isInputViewShown) pasteLiteral(pastedText)
+                    canAccessClipboardHistory() && isInputViewShown &&
+                    draftContext.matches(editor)) pasteLiteral(pastedText)
             }
         }
     }
@@ -1628,9 +1656,10 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         val ic = currentInputConnection ?: return
         try {
             if (!ic.getSelectedText(0).isNullOrEmpty()) return
-            val token = ic.getTextBeforeCursor(50, 0)?.toString()
-                ?.takeLastWhile { !it.isWhitespace() }.orEmpty()
-            if (token.isEmpty() || token != expectedToken) {
+            val before = ic.getTextBeforeCursor(FoxSuggestionCompletion.LEFT_CONTEXT_LIMIT, 0)
+                ?.toString() ?: return
+            val token = FoxSuggestionCompletion.completeLeftToken(before)
+            if (token.isNullOrEmpty() || token != expectedToken) {
                 topBarController?.showNormal()
                 return
             }

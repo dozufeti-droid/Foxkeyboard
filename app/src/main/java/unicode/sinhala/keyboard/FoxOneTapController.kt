@@ -402,7 +402,7 @@ class FoxOneTapController(
                             if (currentInfo() === originInfo && currentEditor() === originEditor) {
                                 val current = try {
                                     (context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)
-                                        ?.primaryClip?.takeIf { it.itemCount > 0 }
+                                        ?.primaryClip?.takeIf { it.itemCount > 0 && it.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) != true }
                                         ?.getItemAt(0)?.text?.toString()?.trim()
                                 } catch (_: Exception) { null }
                                 if (current == copied) output.text = partial
@@ -416,10 +416,12 @@ class FoxOneTapController(
                 // the returned text as though it translated the new clipboard.
                 val nowCopied = try {
                     (context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)
-                        ?.primaryClip?.takeIf { it.itemCount > 0 }
+                        ?.primaryClip?.takeIf { it.itemCount > 0 && it.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) != true }
                         ?.getItemAt(0)?.text?.toString()?.trim()
                 } catch (_: Exception) { null }
                 if (nowCopied != copied) {
+                    lastSinhalaSource = null
+                    lastSinhalaResult = null
                     output.text = "Clipboard changed. Tap to translate again."
                     button.text = "🇱🇰 Sinhala"
                     return@launch

@@ -40,4 +40,13 @@ class FoxSuggestionCompletionTest {
         assertEquals(FoxSuggestionCompletion.Plan("", "world ", null),
             FoxSuggestionCompletion.plan("word", "world", ""))
     }
+    @Test fun rejectsTruncatedLeftToken() {
+        assertNull(FoxSuggestionCompletion.completeLeftToken("a".repeat(51)))
+        assertEquals("hello", FoxSuggestionCompletion.completeLeftToken("a".repeat(45) + " hello"))
+        assertEquals("අහ", FoxSuggestionCompletion.completeLeftToken("අහ"))
+    }
+    @Test fun avoidsBreakingCompoundWords() {
+        assertNull(FoxSuggestionCompletion.plan("can", "can", "'t go"))
+        assertNull(FoxSuggestionCompletion.plan("well", "well", "-known"))
+    }
 }

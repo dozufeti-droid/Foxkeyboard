@@ -5,6 +5,14 @@ import java.text.Normalizer
 /** Return only the safe missing suffix; never delete the existing draft. */
 internal object FoxSuggestionCompletion {
     const val RIGHT_CONTEXT_LIMIT = 65
+    const val LEFT_CONTEXT_LIMIT = 51
+
+    /** Do not replace a suffix of a long word truncated by the editor read. */
+    fun completeLeftToken(before: String): String? {
+        val token = before.takeLastWhile { !it.isWhitespace() }
+        if (before.length >= LEFT_CONTEXT_LIMIT && token.length == before.length) return null
+        return token
+    }
 
     data class Plan(val following: String, val replacement: String, val append: String?)
 
@@ -29,6 +37,9 @@ internal object FoxSuggestionCompletion {
         // If the right word may have been truncated, do not replace part of it.
         if (tailEnd == after.length && after.length >= RIGHT_CONTEXT_LIMIT) return null
         val next = after.getOrNull(tailEnd)
+        // Apostrophes and hyphens can connect lexical segments. Do not
+        // insert spaces or replace only half of such a word.
+        if (next != null && next in "'’-" && after.getOrNull(tailEnd + 1)?.isLetterOrDigit() == true) return null
         val consumeSpace = next == ' '
         val spacing = if (next == null || consumeSpace) " " else if (
             next.isWhitespace() || next in ".,!?;:)]}…") "" else " "
