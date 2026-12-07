@@ -1,6 +1,8 @@
 package unicode.sinhala.keyboard
 import android.Manifest
 import android.content.Intent
+import android.content.SharedPreferences
+import unicode.sinhala.keyboard.ai.FoxTargetLanguage
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.speech.RecognitionListener
@@ -93,6 +95,19 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
     }
 
 
+    private val targetLanguageListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == FoxTargetLanguage.PREF_KEY && serviceJob.isActive) {
+            foxOneTapController.cancelTargetTranslation()
+            if (keyboardReady) refreshTargetLanguageButton()
+        }
+    }
+
+    private fun refreshTargetLanguageButton() {
+        val target = FoxTargetLanguage.selected(this)
+        keyboardView.aiKoreanView.text = target.buttonLabel
+        keyboardView.aiKoreanView.contentDescription = "Translate English draft to ${target.label}"
+    }
+
     private var aiTranslationJob: Job? = null
     private var aiSinhalaJob: Job? = null
     private var aiSinhalaSource: String? = null
@@ -155,6 +170,8 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
             .getString("language", null)?.takeIf { it in listOf("si-LK", "en-US", "ko-KR") }
         EmojiData.loadRecentEmojis(this)
         registerClipboardListener()
+        getSharedPreferences("prefs", MODE_PRIVATE)
+            .registerOnSharedPreferenceChangeListener(targetLanguageListener)
         serviceScope.launch(Dispatchers.IO) { runCatching { ClipboardHistoryManager.getItems(this@InputMethodService) } }
     }
 
@@ -162,6 +179,8 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
     override fun onDestroy() {
         // Invalidate asynchronous work before Android tears down the input view.
         serviceJob.cancel()
+        getSharedPreferences("prefs", MODE_PRIVATE)
+            .unregisterOnSharedPreferenceChangeListener(targetLanguageListener)
         if (::keyboardView.isInitialized) keyboardView.stopBackspaceRepeat()
         suggestionJob?.cancel()
         debouncer?.cancel()
@@ -508,6 +527,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
                 true
             }
 
+            refreshTargetLanguageButton()
             keyboardReady = true
             return keyboardView
         } catch (t: Throwable) {
@@ -578,7 +598,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         aiTranslationDraftContext = null
         if (keyboardReady) {
             keyboardView.aiEnglishView.text = "🇬🇧 English"
-            keyboardView.aiKoreanView.text = "🇰🇷 Korean"
+            refreshTargetLanguageButton()
         }
          lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
          Log.d("IME", "onStartInputView called restarting=$restarting info=")
@@ -1274,13 +1294,13 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
     }
 
     private fun onAiTranslationRowTap(english: Boolean) {
-        // Korean short tap is independent of the existing AI provider.
+        // Only the explicitly selected target is sent; Korean still uses Papago.
         if (!english) {
             if (aiTranslationJob?.isActive == true) return
-            foxOneTapController.translateDraft("ko", keyboardView.aiKoreanView)
+            foxOneTapController.translateSelectedTarget(FoxTargetLanguage.selected(this), keyboardView.aiKoreanView)
             return
         }
-        if (foxOneTapController.isKoreanTranslationRunning()) return
+        if (foxOneTapController.isTargetTranslationRunning()) return
         if (getSharedPreferences("prefs", MODE_PRIVATE)
                 .getBoolean("wm_fast_one_tap_enabled", true)) {
             foxOneTapController.translateDraft(
@@ -1332,8 +1352,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
 
         keyboardView.aiEnglishView.text =
             "🇬🇧 Tap to translate"
-        keyboardView.aiKoreanView.text =
-            "🇰🇷 Tap to translate"
+        refreshTargetLanguageButton()
     }
 
     private fun requestAiTranslation() {

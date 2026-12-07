@@ -21,6 +21,8 @@ import unicode.sinhala.keyboard.ai.PapagoWire
 import unicode.sinhala.keyboard.ai.PapagoTranslationProvider
 import unicode.sinhala.keyboard.ai.PapagoHttpException
 import unicode.sinhala.keyboard.ai.FoxKoreanFallback
+import unicode.sinhala.keyboard.ai.FoxTargetLanguage
+import unicode.sinhala.keyboard.ai.FoxGeminiSmart
 import unicode.sinhala.keyboard.ai.SinhalaScriptException
 import unicode.sinhala.keyboard.ai.SinglishTranslationHints
 
@@ -36,8 +38,8 @@ class FoxOneTapController(
     private val currentEditor: () -> InputConnection?
 ) {
     private var job: Job? = null
-    private var koreanJob: Job? = null
-    fun isKoreanTranslationRunning(): Boolean = koreanJob?.isActive == true
+    private var targetJob: Job? = null
+    fun isTargetTranslationRunning(): Boolean = targetJob?.isActive == true
     // Only the last successful copied-message result, in memory, scoped to the
     // current input field. This is cleared when IME switches editors; no disk IO.
     private var lastSinhalaSource: String? = null
@@ -46,14 +48,27 @@ class FoxOneTapController(
     fun cancel() {
         job?.cancel()
         job = null
-        koreanJob = null
+        targetJob = null
         lastSinhalaSource = null
         lastSinhalaResult = null
     }
 
+    internal fun cancelTargetTranslation() {
+        val active = targetJob ?: return
+        active.cancel()
+        if (job === active) job = null
+        targetJob = null
+    }
+
+    internal fun translateSelectedTarget(language: FoxTargetLanguage, row: TextView) {
+        if (FoxTargetLanguage.selected(context) != language || job?.isActive == true) return
+        if (language == FoxTargetLanguage.KOREAN) translateKoreanDraft(row)
+        else translateNewTargetDraft(language, row)
+    }
+
     fun translateDraft(target: String, row: TextView) {
         if (target == "ko") {
-            translateKoreanDraft(row)
+            translateSelectedTarget(FoxTargetLanguage.KOREAN, row)
             return
         }
         val flag = if (target == "en") "🇬🇧" else "🇰🇷"
@@ -154,6 +169,7 @@ class FoxOneTapController(
     }
 
     private fun translateKoreanDraft(row: TextView) {
+        if (FoxTargetLanguage.selected(context) != FoxTargetLanguage.KOREAN) return
         val info = currentInfo() ?: return
         val editor = currentEditor() ?: return
         val variation = info.inputType and InputType.TYPE_MASK_VARIATION
@@ -191,6 +207,7 @@ class FoxOneTapController(
                     papago = { withContext(Dispatchers.IO) { PapagoTranslationProvider.translateEnglish(text) } },
                     allowFallback = {
                         fallbackAllowed && FoxKoreanFallback.enabled(context) &&
+                            FoxTargetLanguage.selected(context) == FoxTargetLanguage.KOREAN &&
                             currentInfo() === info && currentEditor() === editor && koreanDraft(editor) == draft
                     },
                     gemini = {
@@ -201,7 +218,8 @@ class FoxOneTapController(
                         }
                     }
                 )
-                if (currentInfo() !== info || currentEditor() !== editor) return@launch
+                if (currentInfo() !== info || currentEditor() !== editor ||
+                    FoxTargetLanguage.selected(context) != FoxTargetLanguage.KOREAN) return@launch
                 if (koreanDraft(editor) != draft || !editor.finishComposingText() ||
                     koreanDraft(editor) != draft) {
                     row.text = "🇰🇷 Draft changed; tap again"
@@ -233,7 +251,8 @@ class FoxOneTapController(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (currentInfo() !== info || currentEditor() !== editor) return@launch
+                if (currentInfo() !== info || currentEditor() !== editor ||
+                    FoxTargetLanguage.selected(context) != FoxTargetLanguage.KOREAN) return@launch
                 row.text = when {
                     usingGemini -> errorLabel("🇰🇷 Gemini", e)
                     e is PapagoHttpException && e.status in listOf(401, 403) -> "🇰🇷 Papago access denied"
@@ -244,7 +263,99 @@ class FoxOneTapController(
             }
         }
         job = launched
-        koreanJob = launched
+        targetJob = launched
+    }
+
+    private fun translateNewTargetDraft(language: FoxTargetLanguage, row: TextView) {
+        val info = currentInfo() ?: return
+        val editor = currentEditor() ?: return
+        val flag = language.flag
+        val variation = info.inputType and InputType.TYPE_MASK_VARIATION
+        if ((info.inputType and InputType.TYPE_MASK_CLASS) != InputType.TYPE_CLASS_TEXT ||
+            variation !in setOf(InputType.TYPE_TEXT_VARIATION_NORMAL,
+                InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE, InputType.TYPE_TEXT_VARIATION_LONG_MESSAGE,
+                InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT) ||
+            (info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0) {
+            row.text = "$flag Unavailable in this field"
+            return
+        }
+        if (job?.isActive == true || FoxTargetLanguage.selected(context) != language) return
+        try {
+            if (!editor.finishComposingText()) {
+                row.text = "$flag Select English text first"
+                return
+            }
+            val draft = koreanDraft(editor)
+            if (draft == null || draft.original.length > FoxQuickTranslator.MAX_AI_CHARS) {
+                row.text = "$flag Select English text (max 2000)"
+                return
+            }
+            val text = draft.original.trim()
+            if (!PapagoWire.isEnglishCandidate(text)) {
+                row.text = "$flag Translate to English first"
+                return
+            }
+            row.text = "$flag …"
+            val startedMs = SystemClock.elapsedRealtime()
+            val launched = scope.launch {
+                fun stillActive() = currentInfo() === info && currentEditor() === editor &&
+                    FoxTargetLanguage.selected(context) == language
+                try {
+                    if (!stillActive()) return@launch
+                    val translated = withContext(Dispatchers.IO) {
+                        if (FoxTargetLanguage.selected(context) != language)
+                            throw CancellationException("Target changed")
+                        FoxGeminiSmart.translateNewLanguage(context, text, language)
+                    }
+                    if (!stillActive()) return@launch
+                    if (koreanDraft(editor) != draft || !editor.finishComposingText() ||
+                        koreanDraft(editor) != draft) {
+                        row.text = "$flag Draft changed; tap again"
+                        return@launch
+                    }
+                    // Commit to a verified selection; never delete the original first.
+                    editor.beginBatchEdit()
+                    var temporarySelection = false
+                    var accepted = false
+                    try {
+                        if (draft.wholeField) {
+                            if (!editor.setSelection(0, draft.original.length)) {
+                                row.text = "$flag Select English text first"
+                                return@launch
+                            }
+                            temporarySelection = true
+                        }
+                        if (!stillActive() || editor.getSelectedText(0)?.toString() != draft.original) {
+                            row.text = "$flag Selection changed; tap again"
+                            return@launch
+                        }
+                        accepted = editor.commitText(translated, 1)
+                        if (!accepted) {
+                            row.text = "$flag Editor rejected replacement"
+                            return@launch
+                        }
+                    } finally {
+                        if (temporarySelection && !accepted) runCatching {
+                            if (editor.getSelectedText(0)?.toString() == draft.original)
+                                editor.setSelection(draft.before.length, draft.before.length)
+                        }
+                        runCatching { editor.endBatchEdit() }
+                    }
+                    val elapsed = (SystemClock.elapsedRealtime() - startedMs) / 1000.0
+                    row.text = "$flag ✓ %.1fs".format(java.util.Locale.US, elapsed)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (!stillActive()) return@launch
+                    row.text = "$flag Retry"
+                    Toast.makeText(context, errorLabel(flag, e), Toast.LENGTH_LONG).show()
+                }
+            }
+            job = launched
+            targetJob = launched
+        } catch (_: Exception) {
+            row.text = "$flag Editor unavailable; retry"
+        }
     }
 
     fun translateClipboardToSinhala(button: TextView, panel: View, output: TextView) {

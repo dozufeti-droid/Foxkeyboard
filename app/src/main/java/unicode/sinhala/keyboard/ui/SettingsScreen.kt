@@ -4,6 +4,12 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.widget.Toast
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.unit.dp
+import unicode.sinhala.keyboard.ai.FoxTargetLanguage
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -26,6 +32,8 @@ import unicode.sinhala.keyboard.ui.components.SwitchPreference
 fun SettingsScreen(onOpenAiSettings: () -> Unit) {
     val context = LocalContext.current
     val scrollState = rememberScrollState()
+    var targetLanguage by remember(context) { mutableStateOf(FoxTargetLanguage.selected(context)) }
+    var targetMenuOpen by remember { mutableStateOf(false) }
     var confirmClearLearned by remember { mutableStateOf(false) }
     if (confirmClearLearned) {
         AlertDialog(
@@ -75,6 +83,30 @@ fun SettingsScreen(onOpenAiSettings: () -> Unit) {
             summary = "Configure translation providers",
             onClick = onOpenAiSettings
         )
+
+        Box {
+            PreferenceItem(
+                title = "Translation Language",
+                summary = targetLanguage.buttonLabel,
+                onClick = { targetMenuOpen = true }
+            )
+            DropdownMenu(
+                expanded = targetMenuOpen,
+                onDismissRequest = { targetMenuOpen = false },
+                modifier = Modifier.heightIn(max = 360.dp)
+            ) {
+                FoxTargetLanguage.values().forEach { language ->
+                    DropdownMenuItem(
+                        text = { Text(language.buttonLabel + if (language == targetLanguage) "  ✓" else "") },
+                        onClick = {
+                            targetLanguage = language
+                            FoxTargetLanguage.select(context, language)
+                            targetMenuOpen = false
+                        }
+                    )
+                }
+            }
+        }
 
         SettingsCategory(title = "Appearance & Theme")
 

@@ -105,7 +105,7 @@ fun AiSettingsScreen() {
         }
 
         SettingsCard("Translation behavior") {
-            TranslationSwitch("One-tap translation", "English replaces the draft; Sinhala explains copied text. Korean uses Papago independently.", quickEnabled) {
+            TranslationSwitch("One-tap translation", "English replaces the draft; Sinhala explains copied text. The selected language translates English independently; Korean uses Papago.", quickEnabled) {
                 quickEnabled = it; prefs.edit().putBoolean("wm_fast_one_tap_enabled", it).apply()
             }
         }
