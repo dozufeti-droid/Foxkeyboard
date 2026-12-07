@@ -426,7 +426,13 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
 
     override fun onCreateInputView(): View {
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
-        if (keyboardReady && ::keyboardView.isInitialized) return keyboardView
+        if (keyboardReady && ::keyboardView.isInitialized) {
+            // Android attaches the returned input view to its input frame. A cached
+            // view may still belong to the previous frame after IME recreation.
+            // Detach it before handing it back, without rebuilding its UI or listeners.
+            (keyboardView.parent as? android.view.ViewGroup)?.removeView(keyboardView)
+            return keyboardView
+        }
 
         try {
             keyboardView = KeyboardView(
