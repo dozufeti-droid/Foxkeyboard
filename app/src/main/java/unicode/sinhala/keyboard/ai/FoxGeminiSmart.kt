@@ -83,6 +83,55 @@ internal object FoxGeminiSmart {
         if (cacheEnabled && (target != "si" || !FoxHybridChat.isPartialDisplay(answer))) cacheResult(ck, answer)
         return answer
     }
+    /**
+     * New outgoing languages use one Gemini request, no speculative hedge,
+     * no background translation and no retries on quota/network/output failure.
+     * Backup credentials are eligible only after explicit authentication failure.
+     * Existing English/Sinhala/Korean paths above remain unchanged.
+     */
+    suspend fun translateNewLanguage(context: Context, original: String, language: FoxTargetLanguage): String {
+        require(language != FoxTargetLanguage.KOREAN) { "Korean uses Papago first" }
+        require(PapagoWire.isEnglishCandidate(original)) { "Translate to English first" }
+        val c = context.applicationContext
+        val model = c.getSharedPreferences("prefs", Context.MODE_PRIVATE)
+            .getString("ai_model_Google Gemini", "").orEmpty().trim().removePrefix("models/")
+        require(model.isNotBlank()) { "Set Model ID for Google Gemini in AI Settings" }
+        require(model.matches(Regex("[A-Za-z0-9._-]+"))) { "Invalid Gemini Model ID" }
+        val store = ApiKeyStore(c)
+        val keys = (0..2).mapNotNull { slot ->
+            store.load(FoxGeminiUsage.slotName(slot))?.trim()?.takeIf { it.isNotEmpty() }
+                ?.let { Key(slot, it) }
+        }.distinctBy { it.value }
+        require(keys.isNotEmpty()) { "Save an API key for Google Gemini in AI Settings" }
+        val prompt = FoxLanguagePrompts.forLanguage(language)
+        try {
+            return withTimeout(16_000L) {
+                var last: Failure? = null
+                for (key in keys) {
+                    currentCoroutineContext().ensureActive()
+                    val fingerprint = keyFingerprint(key.value)
+                    if ((invalidKeysUntil[fingerprint] ?: 0L) > android.os.SystemClock.elapsedRealtime()) continue
+                    try {
+                        if (!FoxGeminiUsage.reserve(c, key.slot)) throw Failure(Fault.LOCAL_LIMIT, "Gemini local request limit; retry later")
+                        val raw = network(key.value, model, language.code, prompt, original, false, false) { ms -> FoxGeminiUsage.block(ms) }
+                        if (!FoxLanguagePrompts.validOutput(language, original, raw))
+                            throw Failure(Fault.OUTPUT, "Invalid translation language or output")
+                        FoxGeminiUsage.success(c, key.slot)
+                        return@withTimeout raw.trim()
+                    } catch (e: Failure) {
+                        last = e
+                        if (e.fault != Fault.AUTH) throw e
+                        invalidKeysUntil[fingerprint] = android.os.SystemClock.elapsedRealtime() + 300_000L
+                    }
+                }
+                throw last ?: Failure(Fault.AUTH, "Gemini API key or permissions rejected")
+            }
+        } catch (e: TimeoutCancellationException) {
+            currentCoroutineContext().ensureActive()
+            throw Failure(Fault.NETWORK, "Gemini connection timed out; retry")
+        }
+    }
+
     // One bilingual request; at most one recovery request. No speculative duplicate for incoming chat.
     private suspend fun hybridAttempt(c: Context, key: Key, model: String, original: String,
                                       onPartial: suspend (String) -> Unit): String {
