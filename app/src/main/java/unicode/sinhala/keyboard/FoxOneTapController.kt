@@ -91,6 +91,11 @@ class FoxOneTapController(
             row.text = "$flag Finish the Singlish sentence first"
             return
         }
+        val draftContext = FoxDraftContext.capture(editor)
+        if (draftContext == null || draftContext.selected != selected.orEmpty()) {
+            row.text = "$flag Select text and retry"
+            return
+        }
         row.text = "$flag …"
         val startedMs = SystemClock.elapsedRealtime()
         job = scope.launch {
@@ -106,11 +111,11 @@ class FoxOneTapController(
                 } else {
                     editor.getTextBeforeCursor(original.length, 0)?.toString() == original
                 }
-                if (!unchanged) {
+                if (!unchanged || !draftContext.matches(editor)) {
                     row.text = "$flag Draft changed; tap again"
                     return@launch
                 }
-                if (!FoxSafeEditor.replace(editor, original, translated, selected != null)) {
+                if (!FoxSafeEditor.replace(editor, original, translated, selected != null, draftContext)) {
                     row.text = "$flag Editor rejected replacement"
                     return@launch
                 }

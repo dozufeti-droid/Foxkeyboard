@@ -8,10 +8,12 @@ internal object FoxSafeEditor {
     private fun snapshot(ic: InputConnection) = ic.getExtractedText(
         ExtractedTextRequest().apply { hintMaxChars = 100_000 }, 0)
 
-    fun replace(ic: InputConnection, original: String, replacement: String, selected: Boolean): Boolean {
+    fun replace(ic: InputConnection, original: String, replacement: String, selected: Boolean,
+                expectedContext: FoxDraftContext? = null): Boolean {
         if (original.isEmpty() || replacement.isEmpty()) return false
         return try {
             if (!ic.finishComposingText()) return false
+            if (expectedContext != null && !expectedContext.matches(ic)) return false
             if (selected) {
                 if (ic.getSelectedText(0)?.toString() != original) return false
                 return ic.commitText(replacement, 1)
@@ -26,16 +28,24 @@ internal object FoxSafeEditor {
                 ic.getTextBeforeCursor(original.length, 0)?.toString() != original) return false
             val absoluteEnd = snap.startOffset + end
             ic.beginBatchEdit()
+            var selectionSet = false
+            var accepted = false
             try {
                 if (!ic.setSelection(snap.startOffset + start, absoluteEnd)) return false
-                if (ic.getSelectedText(0)?.toString() != original) {
-                    ic.setSelection(absoluteEnd, absoluteEnd)
-                    return false
-                }
-                val accepted = ic.commitText(replacement, 1)
-                if (!accepted) ic.setSelection(absoluteEnd, absoluteEnd)
+                selectionSet = true
+                if (ic.getSelectedText(0)?.toString() != original) return false
+                accepted = ic.commitText(replacement, 1)
                 accepted
-            } finally { ic.endBatchEdit() }
+            } finally {
+                // Restore only our own temporary selection, never a new selection
+                // made by the app/user. A cleanup exception must not turn a
+                // successful commit into a reported failure.
+                if (selectionSet && !accepted) runCatching {
+                    if (ic.getSelectedText(0)?.toString() == original)
+                        ic.setSelection(absoluteEnd, absoluteEnd)
+                }
+                runCatching { ic.endBatchEdit() }
+            }
         } catch (_: Exception) { false }
     }
 

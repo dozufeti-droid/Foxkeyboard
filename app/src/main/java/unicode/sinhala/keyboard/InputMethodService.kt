@@ -100,6 +100,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
 
     private var aiTranslationSource: String? = null
     private var aiTranslationEnglish: String? = null
+    private var aiTranslationDraftContext: FoxDraftContext? = null
 
     // An opt-in WM-style tool; does not replace any existing translate rows.
     private var wmTranslatePanel: WmTranslatePanel? = null
@@ -571,6 +572,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         aiTranslationJob?.cancel()
         aiTranslationSource = null
         aiTranslationEnglish = null
+        aiTranslationDraftContext = null
         if (keyboardReady) {
             keyboardView.aiEnglishView.text = "🇬🇧 English"
             keyboardView.aiKoreanView.text = "🇰🇷 Korean"
@@ -628,6 +630,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         aiSinhalaJob?.cancel()
         aiTranslationSource = null
         aiTranslationEnglish = null
+        aiTranslationDraftContext = null
         aiSinhalaSource = null
         aiSinhalaResult = null
         // Never dictate into another field after focus changes.
@@ -1057,6 +1060,8 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         val original = selected ?: editor.getTextBeforeCursor(2500, 0)
             ?.toString()?.substringAfterLast('\n').orEmpty()
 
+        val originalContext = FoxDraftContext.capture(editor)
+            ?.takeIf { it.selected == selected.orEmpty() }
         lateinit var panel: WmTranslatePanel
         panel = WmTranslatePanel(
             context = this,
@@ -1114,7 +1119,8 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
             onReplace = { translated, currentQuery ->
                 // Never replace a changed draft or text in a different editor.
                 if (currentQuery != original || currentInputEditorInfo !== info ||
-                    currentInputConnection !== editor || original.isEmpty()) {
+                    currentInputConnection !== editor || original.isEmpty() ||
+                    originalContext == null || !originalContext.matches(editor)) {
                     false
                 } else {
                     val stillOriginal = if (selected != null) {
@@ -1124,7 +1130,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
                     }
                     if (!stillOriginal) false
                     else {
-                        FoxSafeEditor.replace(editor, original, translated, selected != null)
+                        FoxSafeEditor.replace(editor, original, translated, selected != null, originalContext)
                     }
                 }
             },
@@ -1203,9 +1209,15 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
             row.text = "$flag Message too long for Google Web"
             return
         }
+        val draftContext = FoxDraftContext.capture(editor)
+        if (draftContext == null || draftContext.selected != selectedText.orEmpty()) {
+            row.text = "$flag Select text and retry"
+            return
+        }
         aiTranslationJob?.cancel()
         aiTranslationSource = null
         aiTranslationEnglish = null
+        aiTranslationDraftContext = null
         row.text = "$flag Translating..."
         aiTranslationJob = serviceScope.launch {
             try {
@@ -1234,7 +1246,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
                         return@launch
                     }
                 }
-                if (!FoxSafeEditor.replace(active, sourceText, result, selectedText != null)) {
+                if (!FoxSafeEditor.replace(active, sourceText, result, selectedText != null, draftContext)) {
                     row.text = "$flag Editor rejected replacement"
                     return@launch
                 }
@@ -1278,13 +1290,18 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         }
         val source = aiTranslationSource
         val translated = aiTranslationEnglish
+        val draftContext = aiTranslationDraftContext
 
-        if (source == null || translated == null) {
+        if (source == null || translated == null || draftContext == null) {
             requestAiTranslation()
             return
         }
 
         val ic = currentInputConnection ?: return
+        if (!draftContext.matches(ic)) {
+            requestAiTranslation()
+            return
+        }
         val selected = ic.getSelectedText(0)?.toString()
         val selectionMatches = selected?.trim() == source
 
@@ -1298,10 +1315,11 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
             }
         }
 
-        if (!FoxSafeEditor.replace(ic, if (selectionMatches) selected ?: source else source, translated, selectionMatches)) return
+        if (!FoxSafeEditor.replace(ic, if (selectionMatches) selected ?: source else source, translated, selectionMatches, draftContext)) return
 
         aiTranslationSource = null
         aiTranslationEnglish = null
+        aiTranslationDraftContext = null
 
         keyboardView.aiEnglishView.text =
             "🇬🇧 Tap to translate"
@@ -1312,6 +1330,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
     private fun requestAiTranslation() {
         aiTranslationSource = null
         aiTranslationEnglish = null
+        aiTranslationDraftContext = null
 
         val info = currentInputEditorInfo ?: return
         val inputType = info.inputType
@@ -1329,12 +1348,11 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
             return
         }
 
-        val selected = currentInputConnection
-            ?.getSelectedText(0)?.toString()
+        val editor = currentInputConnection ?: return
+        val selected = editor.getSelectedText(0)?.toString()
 
         val source = (selected?.takeIf { it.isNotBlank() }
-            ?: currentInputConnection
-                ?.getTextBeforeCursor(500, 0)
+            ?: editor.getTextBeforeCursor(500, 0)
                 ?.toString()
                 ?.substringAfterLast('\n'))
             ?.trim()
@@ -1367,6 +1385,11 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
             return
         }
 
+        val draftContext = FoxDraftContext.capture(editor)
+        if (draftContext == null || draftContext.selected != selected.orEmpty()) {
+            keyboardView.aiEnglishView.text = "English: Select text and retry"
+            return
+        }
         aiTranslationJob?.cancel()
         keyboardView.aiEnglishView.text = "English: Translating..."
 
@@ -1382,7 +1405,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
                     )
                 }
 
-                if (currentInputEditorInfo !== info) return@launch
+                if (currentInputEditorInfo !== info || currentInputConnection !== editor) return@launch
 
                 // The user may have edited the message while the network call ran.
                 val latestDraft = (
@@ -1391,13 +1414,14 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
                         ?: currentInputConnection?.getTextBeforeCursor(500, 0)
                             ?.toString()?.substringAfterLast('\n')
                 )?.trim()
-                if (latestDraft != source) {
+                if (latestDraft != source || !draftContext.matches(editor)) {
                     keyboardView.aiEnglishView.text = "🇬🇧 Text changed — translate again"
                     return@launch
                 }
 
                 aiTranslationSource = source
                 aiTranslationEnglish = result.first
+                aiTranslationDraftContext = draftContext
                 keyboardView.aiEnglishView.text = "🇬🇧 ${result.first}"
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
