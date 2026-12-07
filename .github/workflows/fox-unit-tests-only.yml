@@ -1,8 +1,6 @@
 name: Fox Keyboard - Unit Tests Only
 
 on:
-  push:
-    branches: [release/stable-multilingual]
   workflow_dispatch:
 
 permissions:
