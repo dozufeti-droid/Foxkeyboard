@@ -92,7 +92,7 @@ fun AiSettingsScreen() {
         }
 
         SettingsCard("Direct multilingual translation", "Sinhala / Singlish / English → selected language") {
-            Text("Gemini · All 12 target languages", style = MaterialTheme.typography.titleSmall)
+            Text("Gemini · All 42 target languages", style = MaterialTheme.typography.titleSmall)
             Text("One direct request. No intermediate English or automatic Papago request. Sir/Madam messages retain professional respect.",
                 style = MaterialTheme.typography.bodyMedium)
         }
