@@ -60,32 +60,4 @@ class SuggestionEngine(private val context: Context) {
         personalWords.remember(word)
     }
     fun flushTypedWords() { personalWords.flush() }
-
-    /** Keep the legacy nested Trie API available for any existing callers/tests. */
-    class Trie {
-        private class Node {
-            val children: MutableMap<Char, Node> = LinkedHashMap()
-            var isWord = false
-        }
-        private val root = Node()
-        fun insert(word: String) {
-            var at = root
-            for (ch in word) at = at.children.getOrPut(ch) { Node() }
-            at.isWord = true
-        }
-        fun getByPrefix(prefix: String, limit: Int): List<String> {
-            if (limit <= 0) return emptyList()
-            var at = root
-            for (ch in prefix) at = at.children[ch] ?: return emptyList()
-            val result = ArrayList<String>()
-            val queue = java.util.ArrayDeque<Pair<Node, String>>()
-            queue.add(at to prefix)
-            while (queue.isNotEmpty() && result.size < limit) {
-                val (node, text) = queue.removeFirst()
-                if (node.isWord) result.add(text)
-                for ((ch, child) in node.children) queue.add(child to (text + ch))
-            }
-            return result
-        }
-    }
 }
