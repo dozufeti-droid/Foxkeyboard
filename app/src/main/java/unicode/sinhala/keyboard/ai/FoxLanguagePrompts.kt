@@ -1743,7 +1743,6 @@ internal object FoxLanguagePrompts {
                 it in '\u0D80'..'\u0DFF' }) return false
         val hasHebrew = text.any { it in '\u05D0'..'\u05EA' || it in '\u05EF'..'\u05F2' }
         val hasJapanese = text.any { it in '\u3041'..'\u30FF' || it in '\u3400'..'\u9FFF' || it in '\uFF66'..'\uFF9D' }
-        val hasLatin = text.any { it in 'A'..'Z' || it in 'a'..'z' || it in '\u00C0'..'\u024F' && it.isLetter() }
         if (language != FoxTargetLanguage.KOREAN && PapagoWire.hasHangul(text) && !PapagoWire.hasHangul(source)) return false
         return when (language) {
             FoxTargetLanguage.KOREAN -> PapagoWire.validKorean(text)

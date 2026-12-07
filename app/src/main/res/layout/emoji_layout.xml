@@ -36,6 +36,6 @@
             android:textColor="?attr/foreground" android:alpha="0.35" android:enabled="false"
             android:gravity="center" android:contentDescription="GIF not available"/>
         <ImageView android:id="@+id/emoji_next" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:padding="9dp" android:scaleType="centerInside" android:src="@drawable/ic_keyboard_arrow_right" android:background="?android:attr/selectableItemBackground" android:contentDescription="Next emoji category" />
-        <ImageView android:id="@+id/btn_backspace" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:padding="9dp" android:scaleType="centerInside" android:src="@drawable/ic_backspace" android:background="?android:attr/selectableItemBackground" android:contentDescription="Backspace" />
+        <ImageView android:id="@+id/btn_backspace" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:padding="6dp" android:scaleType="centerInside" android:src="@drawable/ic_backspace" android:background="?android:attr/selectableItemBackground" android:contentDescription="Backspace" />
     </LinearLayout>
 </LinearLayout>

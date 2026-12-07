@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.launchIn
 import unicode.sinhala.com.R
 import unicode.sinhala.com.databinding.KeyboardLayoutBinding
+import unicode.sinhala.keyboard.ai.FoxTargetLanguage
 import unicode.sinhala.keyboard.clipboard.ClipboardAdapter
 import unicode.sinhala.keyboard.clipboard.ClipboardHistoryManager
 import kotlin.math.max
@@ -82,6 +83,7 @@ class KeyboardView(
     private var emojiCategoryIndex = 0
     private var emojiSearchActive = false
     private var clipboardAdapter: ClipboardAdapter? = null
+    private var targetLanguageAdapter: FoxLanguageGridAdapter? = null
 
     val aiEnglishView: TextView
         get() = findViewById(R.id.ai_english)
@@ -292,6 +294,7 @@ class KeyboardView(
         binding.root.findViewById<View>(R.id.ai_translation_rows)?.setBackgroundColor(0xFF273238.toInt())
         binding.emojiView.root.setBackgroundColor(flatBackground)
         binding.clipboardView.root.setBackgroundColor(flatBackground)
+        binding.targetLanguageView.root.setBackgroundColor(flatBackground)
         binding.numpadView.root.setBackgroundColor(flatBackground)
         for (row in listOf(binding.keyRow2, binding.keyRow3, binding.keyRow4)) {
             for (child in row.children) {
@@ -317,17 +320,8 @@ class KeyboardView(
                             button.textSize = textSize.toFloat()
             applyCompactKeyMetrics()
 
-            // Calculate padding to ensure icon size scales with text size
-            val density = resources.displayMetrics.density
-            // Use fitCenter to allow icons to scale UP if padding is small
-            binding.emojiView.btnBackspace.scaleType = ImageView.ScaleType.FIT_CENTER
-
-            // Target icon size based on text size (roughly matching text height)
-            val targetIconSize = textSize * density
-
-            val padding = max(0, ((rowHeight - targetIconSize) / 2).toInt())
-
-            binding.emojiView.btnBackspace.setPadding(padding, padding, padding, padding)
+            // The emoji bar is always 48dp high; don't derive icon padding from letter-row height.
+            enlargeEmojiDeleteIcon()
 
 
             binding.n0.clickListener = { clickListener.numberClick(it) }
@@ -517,6 +511,10 @@ class KeyboardView(
             binding.clipboardView.clipboardRecycler.layoutManager = GridLayoutManager(context, 2)
             binding.clipboardView.clipboardRecycler.adapter = localClipboardAdapter
 
+            binding.btnTargetLanguage.setOnClickListener {
+                toggleTargetLanguageView(binding.targetLanguageView.root.visibility != VISIBLE)
+            }
+            binding.targetLanguageView.closeTargetLanguage.setOnClickListener { toggleTargetLanguageView(false) }
             binding.btnClipboard.setOnClickListener { toggleClipboardView(binding.clipboardView.root.visibility != VISIBLE) }
             binding.clipboardView.btnCloseClipboard.setOnClickListener { toggleClipboardView(false) }
 
@@ -819,7 +817,7 @@ class KeyboardView(
         val density = resources.displayMetrics.density
         val targetIconSize = newTextSize * density
         val padding = max(0, ((newRowHeight - targetIconSize) / 2).toInt())
-        binding.emojiView.btnBackspace.setPadding(padding, padding, padding, padding)
+        enlargeEmojiDeleteIcon()
 
         applySharedPanelHeight()
         binding.emojiView.emojiBottomBar.layoutParams.height = dpEmoji(48)
@@ -849,7 +847,7 @@ class KeyboardView(
             binding.keyboardBody.layoutParams.height = height
             changed = true
         }
-        for (face in listOf(binding.keyboardRows, binding.emojiView.root, binding.clipboardView.root, binding.numpadView.root)) {
+        for (face in listOf(binding.keyboardRows, binding.emojiView.root, binding.clipboardView.root, binding.numpadView.root, binding.targetLanguageView.root)) {
             if (face.layoutParams.height != android.view.ViewGroup.LayoutParams.MATCH_PARENT) {
                 face.layoutParams.height = android.view.ViewGroup.LayoutParams.MATCH_PARENT
                 face.requestLayout()
@@ -911,6 +909,7 @@ class KeyboardView(
 
     fun toggleNumpadView(visible: Boolean) {
         if (!::binding.isInitialized) return
+        hideTargetLanguageFace()
         removeCallbacks(clipboardRefresh)
         isNumpadMode = visible
         if (visible) {
@@ -982,6 +981,7 @@ class KeyboardView(
     fun toggleEmojiView(visible: Boolean) {
         if (!::binding.isInitialized) return
         if (visible) {
+            hideTargetLanguageFace()
             removeCallbacks(clipboardRefresh)
             binding.keyboardRows.visibility = GONE
             binding.numpadView.root.visibility = GONE
@@ -1025,6 +1025,7 @@ class KeyboardView(
             return
         }
         if (visible) {
+            hideTargetLanguageFace()
             binding.keyboardRows.visibility = GONE
             binding.numpadView.root.visibility = GONE
             binding.emojiView.root.visibility = GONE
@@ -1045,6 +1046,58 @@ class KeyboardView(
                 binding.keyboardRows.visibility = VISIBLE
                 binding.numpadView.root.visibility = GONE
             }
+        }
+        syncPanelChrome()
+    }
+
+    private fun enlargeEmojiDeleteIcon() {
+        val padding = dpEmoji(6)
+        binding.emojiView.btnBackspace.scaleType = ImageView.ScaleType.FIT_CENTER
+        binding.emojiView.btnBackspace.setPadding(padding, padding, padding, padding)
+    }
+
+    private fun hideTargetLanguageFace() {
+        binding.targetLanguageView.root.visibility = GONE
+        binding.btnTargetLanguage.setImageResource(R.drawable.fox_toolbar_language)
+    }
+
+    fun closeTargetLanguagePanel() {
+        if (::binding.isInitialized && binding.targetLanguageView.root.visibility == VISIBLE)
+            toggleTargetLanguageView(false)
+    }
+
+    private fun toggleTargetLanguageView(visible: Boolean) {
+        if (!::binding.isInitialized) return
+        if (visible) {
+            removeCallbacks(clipboardRefresh)
+            binding.keyboardRows.visibility = GONE
+            binding.emojiView.root.visibility = GONE
+            binding.clipboardView.root.visibility = GONE
+            binding.numpadView.root.visibility = GONE
+            binding.btnEmoji.setImageResource(R.drawable.fox_toolbar_emoji)
+            binding.btnClipboard.setImageResource(R.drawable.fox_toolbar_clipboard)
+            val selected = FoxTargetLanguage.selected(context)
+            val grid = binding.targetLanguageView.targetLanguageGrid
+            // Nothing is inflated or bound until the user opens the local picker.
+            val adapter = targetLanguageAdapter ?: FoxLanguageGridAdapter(selected) { target ->
+                FoxTargetLanguage.select(context, target)
+                toggleTargetLanguageView(false)
+            }.also {
+                targetLanguageAdapter = it
+                grid.layoutManager = GridLayoutManager(context, 2)
+                grid.setHasFixedSize(true)
+                grid.itemAnimator = null
+                grid.adapter = it
+            }
+            adapter.updateSelection(selected)
+            binding.targetLanguageView.targetLanguageHeading.text = "Translation language · ${adapter.itemCount}"
+            binding.targetLanguageView.root.visibility = VISIBLE
+            grid.scrollToPosition(selected.ordinal)
+            binding.btnTargetLanguage.setImageResource(R.drawable.ic_keyboard_arrow_left)
+        } else {
+            hideTargetLanguageFace()
+            binding.keyboardRows.visibility = if (isNumpadMode) GONE else VISIBLE
+            binding.numpadView.root.visibility = if (isNumpadMode) VISIBLE else GONE
         }
         syncPanelChrome()
     }

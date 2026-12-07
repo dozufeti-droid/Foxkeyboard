@@ -107,7 +107,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
     private fun refreshTargetLanguageButton() {
         val target = FoxTargetLanguage.selected(this)
         keyboardView.aiKoreanView.text = target.buttonLabel
-        keyboardView.aiKoreanView.contentDescription = "Translate English draft to ${target.label}"
+        keyboardView.aiKoreanView.contentDescription = "Translate draft directly to ${target.label}"
     }
 
     private var aiTranslationJob: Job? = null
@@ -778,7 +778,10 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         topBarController?.showNormal()
         topBarController?.hideClipboardSuggestion()
         if (::keyboardView.isInitialized) keyboardView.stopBackspaceRepeat()
-        if (keyboardReady) keyboardView.clearClipboardPresentation()
+        if (keyboardReady) {
+            keyboardView.closeTargetLanguagePanel()
+            keyboardView.clearClipboardPresentation()
+        }
         finishFoxVoiceRecognition()
         closeWmTranslationTool()
         foxOneTapController.cancel()

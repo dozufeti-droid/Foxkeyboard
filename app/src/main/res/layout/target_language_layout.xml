@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="#262F36">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="40dp"
+        android:gravity="center_vertical" android:paddingStart="12dp" android:paddingEnd="6dp">
+        <TextView android:id="@+id/target_language_heading" android:layout_width="0dp"
+            android:layout_weight="1" android:layout_height="wrap_content"
+            android:text="Translation language" android:textColor="#F0F4F6"
+            android:textStyle="bold" android:textSize="15sp" />
+        <ImageView android:id="@+id/close_target_language" android:layout_width="40dp"
+            android:layout_height="match_parent" android:padding="10dp"
+            android:src="@drawable/ic_keyboard" android:scaleType="centerInside"
+            android:background="?android:attr/selectableItemBackground"
+            android:contentDescription="Return to keyboard" />
+    </LinearLayout>
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/target_language_grid" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1"
+        android:paddingStart="5dp" android:paddingEnd="5dp" android:paddingBottom="4dp"
+        android:clipToPadding="false" android:scrollbars="vertical" />
+</LinearLayout>

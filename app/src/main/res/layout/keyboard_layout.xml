@@ -62,6 +62,12 @@
                 android:src="@drawable/fox_toolbar_clipboard" android:padding="8dp"
                 android:scaleType="centerInside" android:background="?android:attr/selectableItemBackground"
                 android:contentDescription="Clipboard" />
+            <ImageView android:id="@+id/btn_target_language" android:layout_width="0dp"
+                android:layout_height="match_parent" android:layout_weight="1"
+                android:src="@drawable/fox_toolbar_language" android:padding="8dp"
+                android:scaleType="centerInside" android:background="?android:attr/selectableItemBackground"
+                android:contentDescription="Choose translation language" />
+
         <!-- Mic controls both dictation and language selection. -->
 <!-- Mic button is independent: tap = start/stop. -->
         <FrameLayout
@@ -585,6 +591,11 @@
         <include
             android:id="@+id/clipboard_view"
             layout="@layout/clipboard_layout"
+            android:visibility="gone" />
+
+        <include
+            android:id="@+id/target_language_view"
+            layout="@layout/target_language_layout"
             android:visibility="gone" />
 
         <include
