@@ -255,7 +255,7 @@ internal object FoxGeminiSmart {
                         throw Failure(Fault.QUOTA, "Gemini rate limit reached (HTTP 429)")
                     }
                     val keyInvalid = code == 400 && runCatching {
-                        val error = connection.errorStream?.bufferedReader()?.use { it.readText().take(12000) }.orEmpty()
+                        val error = connection.errorStream?.bufferedReader()?.use { it.readBoundedResponse(12_000) }.orEmpty()
                         val details = JSONObject(error).optJSONObject("error")?.optJSONArray("details") ?: JSONArray()
                         (0 until details.length()).any { details.optJSONObject(it)?.optString("reason") == "API_KEY_INVALID" }
                     }.getOrDefault(false)
@@ -263,7 +263,7 @@ internal object FoxGeminiSmart {
                     // 403 may be project policy, region, or permission: don't rotate on ambiguous denial.
                     throw Failure(kind, "Gemini HTTP $code")
                 }
-                val j = JSONObject(connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
+                val j = JSONObject(connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readBoundedResponse() })
                 val candidate = j.optJSONArray("candidates")?.optJSONObject(0) ?: throw Failure(Fault.OUTPUT, "Gemini returned no candidate")
                 val finish = candidate.optString("finishReason")
                 if (finish.isNotEmpty() && finish != "STOP") throw Failure(if (finish == "MAX_TOKENS") Fault.OUTPUT else Fault.PERMANENT, "Gemini incomplete response: $finish")

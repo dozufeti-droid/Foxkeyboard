@@ -138,7 +138,7 @@ object AiSinhalaTranslator {
 
             val response = connection.inputStream
                 .bufferedReader(Charsets.UTF_8)
-                .use { it.readText() }
+                .use { it.readBoundedResponse() }
 
             val translation = JSONObject(response)
                 .getJSONArray("choices")

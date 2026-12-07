@@ -240,7 +240,7 @@ object FoxQuickTranslator {
             connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val code = connection.responseCode
             if (code !in 200..299) throw IllegalStateException("GroqCloud HTTP $code")
-            val response = JSONObject(connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
+            val response = JSONObject(connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readBoundedResponse() })
             val answer = response.getJSONArray("choices").getJSONObject(0)
                 .getJSONObject("message").optString("content", "").trim()
             require(answer.isNotBlank()) { "GroqCloud returned empty translation" }
@@ -286,7 +286,7 @@ object FoxQuickTranslator {
             val code = connection.responseCode
             if (code !in 200..299) throw IllegalStateException("Gemini HTTP $code")
             val candidates = JSONObject(connection.inputStream.bufferedReader(Charsets.UTF_8)
-                .use { it.readText() }).optJSONArray("candidates")
+                .use { it.readBoundedResponse() }).optJSONArray("candidates")
                 ?: throw IllegalStateException("Gemini returned no candidates")
             require(candidates.length() > 0) { "Gemini returned no translation" }
             val parts = candidates.getJSONObject(0).getJSONObject("content").getJSONArray("parts")

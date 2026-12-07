@@ -110,7 +110,7 @@ object GeminiTranslator {
                 throw IllegalStateException("$reason (HTTP $status)")
             }
             val responseText = connection.inputStream.bufferedReader(Charsets.UTF_8)
-                .use { it.readText() }
+                .use { it.readBoundedResponse() }
             val response = JSONObject(responseText)
             val candidates = response.optJSONArray("candidates")
                 ?: throw IllegalStateException("Gemini returned no translation candidates")

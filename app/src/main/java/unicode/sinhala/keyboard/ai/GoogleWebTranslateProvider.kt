@@ -53,7 +53,7 @@ object GoogleWebTranslateProvider {
             }
             if (status !in 200..299) throw IllegalStateException("Google HTTP $status")
             val body = connection.inputStream.bufferedReader(Charsets.UTF_8)
-                .use { it.readText() }
+                .use { it.readBoundedResponse() }
             return parse(body)
         } finally {
             connection.disconnect()

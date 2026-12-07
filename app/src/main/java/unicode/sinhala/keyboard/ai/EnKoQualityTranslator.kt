@@ -66,7 +66,7 @@ object EnKoQualityTranslator {
             connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
             val status = connection.responseCode
             if (status !in 200..299) error("Groq Quality AI HTTP $status")
-            val response = JSONObject(connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
+            val response = JSONObject(connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readBoundedResponse() })
             return response.getJSONArray("choices").getJSONObject(0)
                 .getJSONObject("message").getString("content")
         } finally {

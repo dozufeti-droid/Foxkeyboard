@@ -115,7 +115,7 @@ object AiTranslator {
                 throw IllegalStateException("Groq translation error: HTTP $code")
             }
             val response = connection.inputStream.bufferedReader(Charsets.UTF_8)
-                .use { it.readText() }
+                .use { it.readBoundedResponse() }
             val content = JSONObject(response)
                 .getJSONArray("choices")
                 .getJSONObject(0)
