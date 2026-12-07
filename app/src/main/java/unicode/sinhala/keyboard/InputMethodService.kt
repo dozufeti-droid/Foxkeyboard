@@ -159,14 +159,19 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
 
 
     override fun onDestroy() {
+        // Invalidate asynchronous work before Android tears down the input view.
+        serviceJob.cancel()
         if (::keyboardView.isInitialized) keyboardView.stopBackspaceRepeat()
         suggestionJob?.cancel()
+        debouncer?.cancel()
+        topBarController?.hideClipboardSuggestion()
+        closeWmTranslationTool()
         finishFoxVoiceRecognition()
         unregisterClipboardListener()
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
         store.clear()
         super.onDestroy()
-        serviceJob.cancel()
+        keyboardReady = false
         suggestionEngine?.flushTypedWords()
         Log.d("IME", "onDestroy called")
     }
@@ -200,6 +205,8 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
             Handler(Looper.getMainLooper()).post { onClipboardChanged() }
             return
         }
+        // A callback may already be queued when the listener is unregistered.
+        if (!serviceJob.isActive) return
         try {
             if (!ClipboardHistoryManager.isEnabled(this) || foxPrivateEditor()) return
             val clipData = clipboardManager?.primaryClip ?: return
