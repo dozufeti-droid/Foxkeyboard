@@ -56,7 +56,7 @@ Privacy and data handling in this version:
 - Internet access is required for optional AI translation. When the user requests translation, the selected provider receives the text to translate and any authentication or request metadata required by that service. Provider privacy and retention policies apply.
 - Voice typing uses the Android speech recognition service; audio and related data handling depend on the installed service and its settings.
 - Optional clipboard history is stored locally in app-private preferences. Unpinned history expires after 12 hours (cleanup runs while the process is alive or when history is next loaded); pinned entries remain until removed or unpinned. Android's system clipboard is separate.
-- API keys are stored using Android Keystore-backed AES-GCM encryption. Clipboard history is not currently encrypted at rest.
+- API keys and new clipboard history writes use separate Android Keystore-backed AES-GCM encryption keys. Existing clipboard history is migrated on access; if encryption fails, its legacy value is retained rather than overwritten. History with a lost or unavailable key cannot be read until the key becomes available, or explicitly cleared by the user.
 - Password and no-personalized-learning fields restrict translation, history access and personalization. Android backup and cleartext network traffic are disabled in the manifest.
 ---
 ## Usage

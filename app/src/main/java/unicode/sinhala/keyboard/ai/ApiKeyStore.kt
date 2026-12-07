@@ -21,13 +21,19 @@ class ApiKeyStore(context: Context) {
 
     private val alias = "fox_ai_secret_key_v1"
 
+    private companion object {
+        // Multiple Settings/translation instances can access the same alias.
+        val keyLock = Any()
+    }
+
     @RequiresApi(Build.VERSION_CODES.M)
-    private fun secretKey(): SecretKey {
+    private fun secretKey(create: Boolean): SecretKey = synchronized(keyLock) {
         val store = KeyStore.getInstance("AndroidKeyStore")
         store.load(null)
 
         val existing = store.getKey(alias, null)
-        if (existing is SecretKey) return existing
+        if (existing is SecretKey) return@synchronized existing
+        check(existing == null && create) { "API encryption key unavailable" }
 
         val generator = KeyGenerator.getInstance(
             KeyProperties.KEY_ALGORITHM_AES,
@@ -47,7 +53,7 @@ class ApiKeyStore(context: Context) {
             .build()
 
         generator.init(spec)
-        return generator.generateKey()
+        generator.generateKey()
     }
 
     fun save(provider: String, apiKey: String) {
@@ -59,7 +65,7 @@ class ApiKeyStore(context: Context) {
         }
 
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, secretKey())
+        cipher.init(Cipher.ENCRYPT_MODE, secretKey(create = true))
 
         val encrypted = cipher.doFinal(
             apiKey.trim().toByteArray(Charsets.UTF_8)
@@ -100,7 +106,7 @@ class ApiKeyStore(context: Context) {
             )
             cipher.init(
                 Cipher.DECRYPT_MODE,
-                secretKey(),
+                secretKey(create = false),
                 GCMParameterSpec(128, iv)
             )
 

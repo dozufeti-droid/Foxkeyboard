@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
+import unicode.sinhala.keyboard.security.FoxKeystoreCipher
 
 data class ClipboardItem(
     val id: String = UUID.randomUUID().toString(),
@@ -17,7 +18,10 @@ data class ClipboardItem(
 object ClipboardHistoryManager {
 
     private const val PREF_NAME = "fox_clipboard_prefs"
-    private const val KEY_ITEMS = "clipboard_items_json"
+    private const val KEY_ITEMS = "clipboard_items_json" // legacy plaintext, migration only
+    private const val KEY_ENCRYPTED_ITEMS = "clipboard_items_encrypted_v1"
+    private const val KEY_PENDING_PURGE = "clipboard_pending_unpinned_purge"
+    private const val KEY_ALIAS = "fox_clipboard_secret_v1"
     private const val KEY_ENABLED = "clipboard_history_enabled"
     private const val MAX_ITEMS = 500
     private const val MAX_CLIP_CHARS = 64_000
@@ -28,14 +32,16 @@ object ClipboardHistoryManager {
     private var cachedItems: List<ClipboardItem>? = null
 
     // Run cleanup while the IME process is alive; getItems also purges on next start.
-    private fun scheduleExpiry(context: Context, items: List<ClipboardItem>) {
+    private fun scheduleExpiry(context: Context, items: List<ClipboardItem>, retry: Boolean = false) {
         expiryTask?.let { expiryHandler.removeCallbacks(it) }
         expiryTask = null
-        val next = items.filterNot { it.isPinned }.minOfOrNull { it.expiryStart + UNPINNED_EXPIRATION_MS } ?: return
+        val next = items.filterNot { it.isPinned }.minOfOrNull { it.expiryStart + UNPINNED_EXPIRATION_MS }
+        if (next == null && !retry) return
         val app = context.applicationContext
         val task = Runnable { getItems(app) }
         expiryTask = task
-        expiryHandler.postDelayed(task, (next - System.currentTimeMillis()).coerceAtLeast(1L))
+        val delay = if (retry) 60_000L else (next!! - System.currentTimeMillis()).coerceAtLeast(1L)
+        expiryHandler.postDelayed(task, delay)
     }
 
     private fun getPrefs(context: Context): SharedPreferences {
@@ -49,24 +55,36 @@ object ClipboardHistoryManager {
     @Synchronized
     fun setEnabled(context: Context, enabled: Boolean) {
         if (isEnabled(context) == enabled) return
-        if (!enabled) clearUnpinned(context)
-        getPrefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
+        val change = getPrefs(context).edit().putBoolean(KEY_ENABLED, enabled)
+        if (!enabled) change.putBoolean(KEY_PENDING_PURGE, true)
+        change.apply()
+        // Apply pending purge before history can be shown again, including
+        // after a temporary Keystore failure.
+        getItems(context)
     }
 
     @Synchronized
     fun getItems(context: Context): List<ClipboardItem> {
-        if (!isEnabled(context)) return emptyList()
-
+        val all = cachedItems ?: loadItems(context)?.also { cachedItems = it } ?: return emptyList()
         val now = System.currentTimeMillis()
-        val all = cachedItems ?: loadItems(context).also { cachedItems = it }
-        val items = all.filter { it.isPinned || now - it.expiryStart < UNPINNED_EXPIRATION_MS }
-        if (items.size != all.size) saveItemsInternal(context, items)
-        else scheduleExpiry(context, items)
+        val purge = getPrefs(context).getBoolean(KEY_PENDING_PURGE, false)
+        val items = all.filter { it.isPinned || (!purge && now - it.expiryStart < UNPINNED_EXPIRATION_MS) }
+        if (items.size != all.size || purge) {
+            if (!saveItemsInternal(context, items)) scheduleExpiry(context, all, retry = true)
+        } else scheduleExpiry(context, items)
+        if (!isEnabled(context)) return emptyList()
         return items.sortedWith(compareByDescending<ClipboardItem> { it.isPinned }.thenByDescending { it.timestamp })
     }
 
-    private fun loadItems(context: Context): List<ClipboardItem> {
-        val jsonStr = getPrefs(context).getString(KEY_ITEMS, null) ?: return emptyList()
+    // A failed read must never be treated as an empty writable history.
+    // Otherwise adding a new clip could overwrite inaccessible saved entries.
+    private fun loadItems(context: Context): List<ClipboardItem>? {
+        val prefs = getPrefs(context)
+        val encrypted = prefs.getString(KEY_ENCRYPTED_ITEMS, null)
+        val legacy = if (encrypted == null) prefs.getString(KEY_ITEMS, null) else null
+        val jsonStr = if (encrypted != null) {
+            FoxKeystoreCipher.open(KEY_ALIAS, encrypted) ?: return null
+        } else legacy ?: return emptyList()
         val items = mutableListOf<ClipboardItem>()
         val now = System.currentTimeMillis()
         try {
@@ -79,7 +97,13 @@ object ClipboardHistoryManager {
                 items.add(ClipboardItem(obj.optString("id", UUID.randomUUID().toString()),
                     text, timestamp, obj.optBoolean("isPinned", false), obj.optLong("expiryStart", timestamp)))
             }
-        } catch (_: Exception) { /* Malformed history: do not log private text. */ }
+        } catch (_: Exception) { return null /* Keep unreadable history intact. */ }
+        if (legacy != null) {
+            val migrated = FoxKeystoreCipher.seal(KEY_ALIAS, jsonStr) ?: return null
+            // One preference transaction: do not discard the legacy value
+            // until encryption succeeds. A crash before disk write can retry.
+            prefs.edit().putString(KEY_ENCRYPTED_ITEMS, migrated).remove(KEY_ITEMS).apply()
+        }
         return items
     }
 
@@ -89,6 +113,7 @@ object ClipboardHistoryManager {
         if (text.isBlank() || text.length > MAX_CLIP_CHARS) return null
 
         val currentItems = getItems(context).toMutableList()
+        if (cachedItems == null) return null
 
         // If duplicate item exists, remove old instance so we bump it to the top
         val existingIndex = currentItems.indexOfFirst { it.text == text }
@@ -108,8 +133,7 @@ object ClipboardHistoryManager {
         // Do not silently evict a clip before its expiry. Reject new entries at the storage budget.
         if (currentItems.size > MAX_ITEMS || currentItems.sumOf { it.text.length.toLong() } > MAX_TOTAL_CHARS) return null
 
-        saveItemsInternal(context, currentItems)
-        return newItem
+        return if (saveItemsInternal(context, currentItems)) newItem else null
     }
 
     @Synchronized
@@ -133,13 +157,18 @@ object ClipboardHistoryManager {
 
     @Synchronized
     fun clearUnpinned(context: Context) {
-        val currentItems = getItems(context).filter { it.isPinned }
-        saveItemsInternal(context, currentItems)
+        // Preserve pinned entries even when history is paused.
+        val all = cachedItems ?: loadItems(context)?.also { cachedItems = it } ?: return
+        saveItemsInternal(context, all.filter { it.isPinned })
     }
 
     @Synchronized
     fun clearAll(context: Context) {
-        saveItemsInternal(context, emptyList())
+        // Explicit user deletion is allowed even if the encryption key is lost.
+        getPrefs(context).edit().remove(KEY_ITEMS).remove(KEY_ENCRYPTED_ITEMS)
+            .remove(KEY_PENDING_PURGE).apply()
+        cachedItems = emptyList()
+        scheduleExpiry(context, emptyList())
     }
 
     fun getLatestClipIfRecent(context: Context, maxAgeMs: Long = 60_000L): ClipboardItem? {
@@ -152,7 +181,7 @@ object ClipboardHistoryManager {
         return null
     }
 
-    private fun saveItemsInternal(context: Context, items: List<ClipboardItem>) {
+    private fun saveItemsInternal(context: Context, items: List<ClipboardItem>): Boolean {
         val jsonArray = JSONArray()
         for (item in items) {
             val obj = JSONObject()
@@ -163,8 +192,11 @@ object ClipboardHistoryManager {
             obj.put("expiryStart", item.expiryStart)
             jsonArray.put(obj)
         }
-        getPrefs(context).edit().putString(KEY_ITEMS, jsonArray.toString()).apply()
+        val encrypted = FoxKeystoreCipher.seal(KEY_ALIAS, jsonArray.toString()) ?: return false
+        getPrefs(context).edit().putString(KEY_ENCRYPTED_ITEMS, encrypted)
+            .remove(KEY_ITEMS).remove(KEY_PENDING_PURGE).apply()
         cachedItems = items.toList()
         scheduleExpiry(context, items)
+        return true
     }
 }
