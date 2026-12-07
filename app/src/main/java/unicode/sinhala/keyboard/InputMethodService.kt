@@ -1563,9 +1563,12 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         ic.beginBatchEdit()
         try {
             if (edit.removeCodePoints > 0) {
-                ic.deleteSurroundingTextInCodePoints(edit.removeCodePoints, 0)
+                if (!FoxCodePointDeletion.deleteBeforeCursor(ic, edit.removeCodePoints)) {
+                    foxPhonetic.reset()
+                    return
+                }
             }
-            if (edit.insert.isNotEmpty()) ic.commitText(edit.insert, 1)
+            if (edit.insert.isNotEmpty() && !ic.commitText(edit.insert, 1)) foxPhonetic.reset()
         } catch (e: Exception) {
             foxPhonetic.reset()
             Log.w("FoxPhonetic", "Could not apply phonetic edit", e)
@@ -2067,7 +2070,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
             val count = FoxPhoneticComposer.visibleUnitToDelete(before)
             if (count > 0) {
                 foxPhonetic.reset()
-                ic.deleteSurroundingTextInCodePoints(count, 0)
+                if (!FoxCodePointDeletion.deleteBeforeCursor(ic, count)) return
                 lastChar = null
                 lastLetter = null
                 positionFlag = ""
@@ -2164,7 +2167,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
                 if (ic != null) {
                     try {
                         if (ic.getSelectedText(0).isNullOrEmpty()) {
-                            ic.deleteSurroundingTextInCodePoints(1, 0)
+                            FoxCodePointDeletion.deleteBeforeCursor(ic, 1)
                         } else {
                             ic.commitText("", 1)
 
@@ -2265,7 +2268,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         val ic = currentInputConnection
         if (ic != null) {
             try {
-                ic.deleteSurroundingTextInCodePoints(1, 0)
+                FoxCodePointDeletion.deleteBeforeCursor(ic, 1)
             } catch (t: Throwable) {
                 Log.e("IME", "eraseDo failed", t)
             }
