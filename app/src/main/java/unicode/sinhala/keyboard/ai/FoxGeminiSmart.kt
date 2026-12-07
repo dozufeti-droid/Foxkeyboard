@@ -8,7 +8,10 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.io.IOException
-import java.util.concurrent.Executors
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
@@ -21,7 +24,14 @@ internal object FoxGeminiSmart {
     private class Failure(val fault: Fault, message: String) : IllegalStateException(message)
     private data class Key(val slot: Int, val value: String)
     private data class Result(val text: String?, val failure: Failure?, val optional: Boolean)
-    private val pool = Executors.newFixedThreadPool(3)
+    // Bound the request queue; cancelled pending work is removed immediately.
+    private val pool = ThreadPoolExecutor(3, 3, 30L, TimeUnit.SECONDS,
+        ArrayBlockingQueue<Runnable>(12)).apply { allowCoreThreadTimeOut(true) }
+    // Disconnect may block. Reuse a small bounded pool rather than starting a
+    // new thread for every cancelled request; worker timeouts remain a fallback.
+    private val disconnectPool = ThreadPoolExecutor(2, 2, 30L, TimeUnit.SECONDS,
+        ArrayBlockingQueue<Runnable>(12), ThreadPoolExecutor.DiscardPolicy())
+        .apply { allowCoreThreadTimeOut(true) }
     private val invalidKeysUntil = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private fun keyFingerprint(key: String): String = java.security.MessageDigest.getInstance("SHA-256")
         .digest(key.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it.toInt() and 255) }
@@ -35,7 +45,12 @@ internal object FoxGeminiSmart {
                 .joinToString("\u0000").toByteArray(Charsets.UTF_8)
         ).joinToString("") { "%02x".format(it.toInt() and 255) }
     private fun getCached(key: String): String? = synchronized(cache) {
-        cache[key]?.takeIf { android.os.SystemClock.elapsedRealtime() - it.at < 120000L }?.text
+        val now = android.os.SystemClock.elapsedRealtime()
+        val iterator = cache.entries.iterator()
+        while (iterator.hasNext()) {
+            if (now - iterator.next().value.at >= 120000L) iterator.remove()
+        }
+        cache[key]?.text
     }
     private fun cacheResult(key: String, text: String) = synchronized(cache) {
         cache[key] = Cached(text, android.os.SystemClock.elapsedRealtime()); Unit
@@ -53,8 +68,8 @@ internal object FoxGeminiSmart {
         val prefs = c.getSharedPreferences("prefs", Context.MODE_PRIVATE)
         val hedge = prefs.getBoolean("fox_gemini_speed_hedge", true)
         val cacheEnabled = prefs.getBoolean("fox_gemini_session_cache", false)
-        val ck = keyForCache(model, target, original, outgoingPrompt, request, keys)
-        if (cacheEnabled) getCached(ck)?.let { return it }
+        val ck = if (cacheEnabled) keyForCache(model, target, original, outgoingPrompt, request, keys) else null
+        if (ck != null) getCached(ck)?.let { return it }
         var result: String? = null
         try {
             result = withTimeout(if (target == "si") 20000L else 16000L) {
@@ -80,7 +95,7 @@ internal object FoxGeminiSmart {
             throw Failure(Fault.NETWORK, "Gemini connection timed out; retry")
         }
         val answer = requireNotNull(result)
-        if (cacheEnabled && (target != "si" || !FoxHybridChat.isPartialDisplay(answer))) cacheResult(ck, answer)
+        if (ck != null && (target != "si" || !FoxHybridChat.isPartialDisplay(answer))) cacheResult(ck, answer)
         return answer
     }
     /**
@@ -282,7 +297,7 @@ internal object FoxGeminiSmart {
     private suspend fun network(key: String, model: String, target: String, prompt: String, request: String,
                                 correction: Boolean, finalRecovery: Boolean, onQuota: (Long) -> Unit): String = suspendCancellableCoroutine { cont ->
         val active = AtomicReference<HttpURLConnection?>()
-        val future = pool.submit {
+        val future = try { pool.submit {
             var conn: HttpURLConnection? = null
             try {
                 if (!cont.isActive) return@submit
@@ -327,10 +342,16 @@ internal object FoxGeminiSmart {
                 val failure = when(e) { is Failure -> e; is IOException -> Failure(Fault.NETWORK, "Gemini connection timed out or interrupted"); else -> Failure(Fault.OUTPUT, "Invalid Gemini response") }
                 if (cont.isActive) cont.resumeWithException(failure)
             } finally { active.set(null); conn?.disconnect() }
+        } } catch (_: RejectedExecutionException) {
+            if (cont.isActive) cont.resumeWithException(Failure(Fault.BUSY, "Gemini request queue busy; retry"))
+            return@suspendCancellableCoroutine
         }
-        cont.invokeOnCancellation { future.cancel(true); active.getAndSet(null)?.let { connection ->
-            // Disconnect outside the caller thread; cancellation should not stall result delivery.
-            Thread { runCatching { connection.disconnect() } }.apply { isDaemon = true; start() }
-        } }
+        cont.invokeOnCancellation {
+            future.cancel(true)
+            (future as? Runnable)?.let { pool.remove(it) }
+            active.getAndSet(null)?.let { connection ->
+                disconnectPool.execute { runCatching { connection.disconnect() } }
+            }
+        }
     }
 }

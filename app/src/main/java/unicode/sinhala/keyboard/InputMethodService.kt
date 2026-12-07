@@ -33,6 +33,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import unicode.sinhala.com.R
 import unicode.sinhala.keyboard.Maps.keyLabelsLettersEnglish
 import unicode.sinhala.keyboard.Maps.keyLabelsLettersEnglishShifted
@@ -197,6 +199,14 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
     }
 
     private var clipboardManager: ClipboardManager? = null
+    // Serialize accepted copy events in arrival order, off the main thread.
+    private val clipboardStorageMutex = Mutex()
+    private var clipboardUiGeneration = 0L
+
+    private fun invalidateClipboardUi() {
+        clipboardUiGeneration++
+        topBarController?.hideClipboardSuggestion()
+    }
     private val clipChangedListener = ClipboardManager.OnPrimaryClipChangedListener {
         onClipboardChanged()
     }
@@ -227,8 +237,12 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         }
         // A callback may already be queued when the listener is unregistered.
         if (!serviceJob.isActive) return
+        val uiGeneration = ++clipboardUiGeneration
         try {
-            if (!ClipboardHistoryManager.isEnabled(this) || foxPrivateEditor()) return
+            if (!ClipboardHistoryManager.isEnabled(this) || foxPrivateEditor()) {
+                topBarController?.hideClipboardSuggestion()
+                return
+            }
             val clipData = clipboardManager?.primaryClip ?: return
             val sensitive = clipData.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true
             val info = currentInputEditorInfo
@@ -244,9 +258,24 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
             if (clipData.itemCount > 0) {
                 val text = clipData.getItemAt(0).text?.toString() ?: return
                 if (text.isNotBlank()) {
-                    val newClip = ClipboardHistoryManager.addClip(this, text)
-                    if (newClip != null) showClipboardChip(newClip.text)
-                    else Toast.makeText(this, "Clipboard history limit reached", Toast.LENGTH_SHORT).show()
+                    val storageGeneration = ClipboardHistoryManager.generation()
+                    val infoAtCopy = currentInputEditorInfo
+                    val editorAtCopy = currentInputConnection
+                    serviceScope.launch {
+                        val newClip = clipboardStorageMutex.withLock {
+                            withContext(Dispatchers.IO) {
+                                runCatching { ClipboardHistoryManager.addClip(
+                                    this@InputMethodService, text, storageGeneration
+                                ) }.getOrNull()
+                            }
+                        }
+                        if (uiGeneration != clipboardUiGeneration ||
+                            storageGeneration != ClipboardHistoryManager.generation() ||
+                            currentInputEditorInfo !== infoAtCopy || currentInputConnection !== editorAtCopy ||
+                            !keyboardReady || !canAccessClipboardHistory() || !isInputViewShown) return@launch
+                        if (newClip != null) showClipboardChip(newClip.text)
+                        else Toast.makeText(this@InputMethodService, "Clipboard history unavailable or full", Toast.LENGTH_SHORT).show()
+                    }
                 }
             }
         } catch (e: Exception) { Log.w("IME", "Clipboard unavailable", e) }
@@ -258,11 +287,22 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
             topBarController?.hideClipboardSuggestion()
             return
         }
-        val recent = runCatching { ClipboardHistoryManager.getLatestClipIfRecent(this, 60_000L) }.getOrNull()
-        if (recent != null) {
-            showClipboardChip(recent.text)
-        } else {
-            topBarController?.hideClipboardSuggestion()
+        val uiGeneration = ++clipboardUiGeneration
+        val storageGeneration = ClipboardHistoryManager.generation()
+        val info = currentInputEditorInfo
+        val editor = currentInputConnection
+        serviceScope.launch {
+            val recent = clipboardStorageMutex.withLock {
+                withContext(Dispatchers.IO) {
+                    runCatching { ClipboardHistoryManager.getLatestClipIfRecent(this@InputMethodService, 60_000L) }.getOrNull()
+                }
+            }
+            if (uiGeneration != clipboardUiGeneration ||
+                storageGeneration != ClipboardHistoryManager.generation() ||
+                currentInputEditorInfo !== info || currentInputConnection !== editor ||
+                !keyboardReady || !canAccessClipboardHistory()) return@launch
+            if (recent != null) showClipboardChip(recent.text)
+            else topBarController?.hideClipboardSuggestion()
         }
     }
 
@@ -400,7 +440,24 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
     private fun showClipboardChip(text: String) {
         if (foxPrivateEditor()) { topBarController?.hideClipboardSuggestion(); return }
         topBarController?.showClipboardSuggestion(text) { pastedText ->
-            if (!foxPrivateEditor() && ClipboardHistoryManager.getItems(this).any { it.text == pastedText }) pasteLiteral(pastedText)
+            if (!canAccessClipboardHistory()) return@showClipboardSuggestion
+            val info = currentInputEditorInfo
+            val editor = currentInputConnection
+            val uiGeneration = clipboardUiGeneration
+            val storageGeneration = ClipboardHistoryManager.generation()
+            serviceScope.launch {
+                val exists = clipboardStorageMutex.withLock {
+                    withContext(Dispatchers.IO) {
+                        runCatching { ClipboardHistoryManager.getItems(this@InputMethodService).any {
+                            it.text == pastedText
+                        } }.getOrDefault(false)
+                    }
+                }
+                if (exists && uiGeneration == clipboardUiGeneration &&
+                    storageGeneration == ClipboardHistoryManager.generation() &&
+                    currentInputEditorInfo === info && currentInputConnection === editor &&
+                    canAccessClipboardHistory() && isInputViewShown) pasteLiteral(pastedText)
+            }
         }
     }
 
@@ -408,7 +465,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         serviceJob.isActive && currentInputConnection != null && !foxPrivateEditor()
 
     override fun onClipboardHistoryChanged() {
-        topBarController?.hideClipboardSuggestion()
+        invalidateClipboardUi()
     }
 
     override fun pasteLiteral(text: String) {
@@ -644,6 +701,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
     }
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+        invalidateClipboardUi()
         if (::keyboardView.isInitialized) keyboardView.stopBackspaceRepeat()
         suggestionJob?.cancel()
         topBarController?.showNormal()
@@ -683,6 +741,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        invalidateClipboardUi()
         suggestionJob?.cancel()
         topBarController?.showNormal()
         topBarController?.hideClipboardSuggestion()

@@ -8,6 +8,7 @@ import java.util.UUID
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 import unicode.sinhala.keyboard.security.FoxKeystoreCipher
 
 data class ClipboardItem(
@@ -38,6 +39,10 @@ object ClipboardHistoryManager {
     private var expiryTask: ScheduledFuture<*>? = null
     private var scheduledDeadline: Long? = null
     private var cachedItems: List<ClipboardItem>? = null
+    // Pending saves captured before an explicit history change must not
+    // recreate deleted items. Reading this counter never waits for encryption.
+    private val mutationGeneration = AtomicLong(0L)
+    internal fun generation(): Long = mutationGeneration.get()
 
     // Run cleanup while the IME process is alive; getItems also purges on next start.
     private fun scheduleExpiry(context: Context, items: List<ClipboardItem>, retry: Boolean = false) {
@@ -74,6 +79,7 @@ object ClipboardHistoryManager {
     @Synchronized
     fun setEnabled(context: Context, enabled: Boolean) {
         if (isEnabled(context) == enabled) return
+        mutationGeneration.incrementAndGet()
         val change = getPrefs(context).edit().putBoolean(KEY_ENABLED, enabled)
         if (!enabled) change.putBoolean(KEY_PENDING_PURGE, true)
         change.apply()
@@ -127,8 +133,8 @@ object ClipboardHistoryManager {
     }
 
     @Synchronized
-    fun addClip(context: Context, text: String): ClipboardItem? {
-        if (!isEnabled(context)) return null
+    fun addClip(context: Context, text: String, expectedGeneration: Long = generation()): ClipboardItem? {
+        if (generation() != expectedGeneration || !isEnabled(context)) return null
         if (text.isBlank() || text.length > MAX_CLIP_CHARS) return null
 
         val currentItems = getItems(context).toMutableList()
@@ -168,6 +174,7 @@ object ClipboardHistoryManager {
 
     @Synchronized
     fun deleteItem(context: Context, id: String) {
+        mutationGeneration.incrementAndGet()
         val currentItems = getItems(context).toMutableList()
         if (currentItems.removeAll { it.id == id }) {
             saveItemsInternal(context, currentItems)
@@ -176,6 +183,7 @@ object ClipboardHistoryManager {
 
     @Synchronized
     fun clearUnpinned(context: Context) {
+        mutationGeneration.incrementAndGet()
         // Preserve pinned entries even when history is paused.
         val all = cachedItems ?: loadItems(context)?.also { cachedItems = it } ?: return
         saveItemsInternal(context, all.filter { it.isPinned })
@@ -183,6 +191,7 @@ object ClipboardHistoryManager {
 
     @Synchronized
     fun clearAll(context: Context) {
+        mutationGeneration.incrementAndGet()
         // Explicit user deletion is allowed even if the encryption key is lost.
         getPrefs(context).edit().remove(KEY_ITEMS).remove(KEY_ENCRYPTED_ITEMS)
             .remove(KEY_PENDING_PURGE).apply()
