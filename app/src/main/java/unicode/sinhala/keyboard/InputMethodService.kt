@@ -385,12 +385,15 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         }
     }
 
+    override fun canAccessClipboardHistory(): Boolean =
+        serviceJob.isActive && currentInputConnection != null && !foxPrivateEditor()
+
     override fun onClipboardHistoryChanged() {
         topBarController?.hideClipboardSuggestion()
     }
 
     override fun pasteLiteral(text: String) {
-        if (!keyboardReady || text.isEmpty()) return
+        if (!keyboardReady || text.isEmpty() || !canAccessClipboardHistory()) return
         wmTranslatePanel?.let { it.appendInput(text); return }
         foxPhonetic.reset()
         suggestionJob?.cancel()
@@ -636,6 +639,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         // Never dictate into another field after focus changes.
         if (foxVoiceListening) finishFoxVoiceRecognition()
         super.onStartInput(attribute, restarting)
+        if (keyboardReady) keyboardView.clearClipboardPresentation()
         foxPhonetic.reset()
         // A newly focused editor must not inherit the previous symbols face.
         keyboardSymbolsActive = false
@@ -663,6 +667,7 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         topBarController?.showNormal()
         topBarController?.hideClipboardSuggestion()
         if (::keyboardView.isInitialized) keyboardView.stopBackspaceRepeat()
+        if (keyboardReady) keyboardView.clearClipboardPresentation()
         finishFoxVoiceRecognition()
         closeWmTranslationTool()
         foxOneTapController.cancel()
@@ -1527,7 +1532,8 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
 
     private fun foxPrivateEditor(): Boolean {
         val info = currentInputEditorInfo ?: return true
-        return isInPasswordField() || (info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0
+        return isInPasswordField() || info.inputType == InputType.TYPE_NULL ||
+            (info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0
     }
 
     private fun onSuggestionClicked(expectedToken: String, suggestion: String) {

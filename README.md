@@ -2,7 +2,7 @@
 
 
 
-**Fox Keyboard** is Sri Lanka's premier open-source Sinhala keyboard app for Android. Designed with privacy in mind to help users avoid government tracking, it promotes open-source collaboration and is entirely donation-based. This lightweight, fast-performing keyboard supports Android 5.0 and above, ensuring broad compatibility across devices.
+**Fox Keyboard** is Sri Lanka's premier open-source Sinhala keyboard app for Android. Designed with privacy in mind to help users avoid government tracking, it promotes open-source collaboration and is entirely donation-based. This lightweight, fast-performing keyboard supports Android 6.0 and above, ensuring broad compatibility across devices.
 
 Available on **[F-Droid](https://f-droid.org/)** for easy, secure installation without reliance on proprietary app stores.
 ---
@@ -26,7 +26,7 @@ Available on **[F-Droid](https://f-droid.org/)** for easy, secure installation w
 ### Performance and Privacy
 - Fast and lightweight design – minimal resource usage for smooth operation.
 - Open-source codebase to foster community contributions and transparency.
-- No tracking or data collection, prioritizing user privacy.
+- Local typing and suggestions, with optional network translation and voice typing.
 
 ---
 
@@ -41,7 +41,7 @@ Available on **[F-Droid](https://f-droid.org/)** for easy, secure installation w
 3. **Select Fox Keyboard** as your default input method.
 
 **Manual Installation**  
-Download the APK from the [releases page](#) and sideload it.
+Download the APK from the [releases page](https://github.com/dozufeti-droid/Foxkeyboard/releases) and sideload it.
 
 ---
 ---
@@ -51,13 +51,13 @@ Download the APK from the [releases page](#) and sideload it.
 Fox Keyboard is an Android input method (IME).  
 Like all keyboard apps, it must process user input in order to function.
 
-Important privacy guarantees:
-- No internet permission
-- No keystroke logging
-- No analytics or tracking
-- No data is stored or transmitted
-
-All input processing happens locally on the device and only in memory.
+Privacy and data handling in this version:
+- Ordinary keyboard typing and offline suggestions are processed locally. Optional personalized suggestions can store learned words on the device.
+- Internet access is required for optional AI translation. When the user requests translation, the selected provider receives the text to translate and any authentication or request metadata required by that service. Provider privacy and retention policies apply.
+- Voice typing uses the Android speech recognition service; audio and related data handling depend on the installed service and its settings.
+- Optional clipboard history is stored locally in app-private preferences. Unpinned history expires after 12 hours (cleanup runs while the process is alive or when history is next loaded); pinned entries remain until removed or unpinned. Android's system clipboard is separate.
+- API keys are stored using Android Keystore-backed AES-GCM encryption. Clipboard history is not currently encrypted at rest.
+- Password and no-personalized-learning fields restrict translation, history access and personalization. Android backup and cleartext network traffic are disabled in the manifest.
 ---
 ## Usage
 

@@ -57,6 +57,7 @@ class KeyboardView(
         fun specialClick(tag: String)
         fun pasteLiteral(text: String)
         fun onClipboardHistoryChanged()
+        fun canAccessClipboardHistory(): Boolean
     }
 
     interface SwipeListener {
@@ -496,17 +497,17 @@ class KeyboardView(
 
             val localClipboardAdapter = ClipboardAdapter(
                 onItemClick = { item ->
-                    if (ClipboardHistoryManager.getItems(context).any { it.id == item.id }) {
+                    if (clickListener.canAccessClipboardHistory() && ClipboardHistoryManager.getItems(context).any { it.id == item.id }) {
                         clickListener.pasteLiteral(item.text)
                         toggleClipboardView(false)
                     } else refreshClipboardList()
                 },
                 onPinClick = { item ->
-                    ClipboardHistoryManager.togglePin(context, item.id)
+                    if (clickListener.canAccessClipboardHistory()) ClipboardHistoryManager.togglePin(context, item.id)
                     refreshClipboardList()
                 },
                 onDeleteClick = { item ->
-                    ClipboardHistoryManager.deleteItem(context, item.id)
+                    if (clickListener.canAccessClipboardHistory()) ClipboardHistoryManager.deleteItem(context, item.id)
                     clickListener.onClipboardHistoryChanged()
                     refreshClipboardList()
                 }
@@ -520,12 +521,14 @@ class KeyboardView(
             binding.clipboardView.btnCloseClipboard.setOnClickListener { toggleClipboardView(false) }
 
             binding.clipboardView.switchClipboardToggle.setOnCheckedChangeListener { _, isChecked ->
+                if (!clickListener.canAccessClipboardHistory()) return@setOnCheckedChangeListener
                 ClipboardHistoryManager.setEnabled(context, isChecked)
                 clickListener.onClipboardHistoryChanged()
                 refreshClipboardList()
             }
 
             binding.clipboardView.btnClearAll.setOnClickListener {
+                if (!clickListener.canAccessClipboardHistory()) return@setOnClickListener
                 ClipboardHistoryManager.clearAll(context)
                 clickListener.onClipboardHistoryChanged()
                 refreshClipboardList()
@@ -864,8 +867,21 @@ class KeyboardView(
     var isNumpadMode = false
         private set
 
+    /** Remove visible history and stop refresh work when leaving the editor. */
+    fun clearClipboardPresentation() {
+        if (!::binding.isInitialized) return
+        removeCallbacks(clipboardRefresh)
+        binding.clipboardView.clipboardRecycler.visibility = GONE
+        clipboardAdapter?.submitList(emptyList())
+        if (binding.clipboardView.root.visibility == VISIBLE) toggleClipboardView(false)
+    }
+
     fun refreshClipboardList() {
         if (!::binding.isInitialized) return
+        if (!clickListener.canAccessClipboardHistory()) {
+            clearClipboardPresentation()
+            return
+        }
         val isEnabled = ClipboardHistoryManager.isEnabled(context)
         binding.clipboardView.switchClipboardToggle.isChecked = isEnabled
         val items = ClipboardHistoryManager.getItems(context)
@@ -989,13 +1005,18 @@ class KeyboardView(
         override fun run() {
             if (::binding.isInitialized && isAttachedToWindow && binding.clipboardView.root.visibility == VISIBLE) {
                 refreshClipboardList()
-                postDelayed(this, 30_000L)
+                if (binding.clipboardView.root.visibility == VISIBLE && clickListener.canAccessClipboardHistory())
+                    postDelayed(this, 30_000L)
             }
         }
     }
 
     fun toggleClipboardView(visible: Boolean) {
         if (!::binding.isInitialized) return
+        if (visible && !clickListener.canAccessClipboardHistory()) {
+            clearClipboardPresentation()
+            return
+        }
         if (visible) {
             binding.keyboardRows.visibility = GONE
             binding.numpadView.root.visibility = GONE
