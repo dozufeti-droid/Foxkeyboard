@@ -14,7 +14,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import unicode.sinhala.keyboard.ai.FoxKoreanFallback
 import unicode.sinhala.keyboard.ai.FoxQuickTranslator
 import unicode.sinhala.keyboard.ai.WmTranslationEngine
 
@@ -54,7 +53,6 @@ fun AiSettingsScreen() {
     val provider = "Google Gemini"
     var model by remember { mutableStateOf(prefs.getString("ai_model_$provider", "") ?: "") }
     var quickEnabled by remember { mutableStateOf(prefs.getBoolean("wm_fast_one_tap_enabled", true)) }
-    var fallback by remember { mutableStateOf(FoxKoreanFallback.enabled(context)) }
     var offlineStatus by remember { mutableStateOf("") }
     var downloading by remember { mutableStateOf(false) }
     var toolsExpanded by remember { mutableStateOf(false) }
@@ -73,7 +71,7 @@ fun AiSettingsScreen() {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Manage your translation engine, Korean backup and secure API keys.",
+        Text("Manage your translation engine and secure API keys.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         SettingsCard("AI provider", "Used for English and Sinhala AI translation.") {
@@ -93,19 +91,14 @@ fun AiSettingsScreen() {
             AiConnectionControls(provider, model)
         }
 
-        SettingsCard("Korean translation", "English → Korean") {
-            Text("Papago · Primary", style = MaterialTheme.typography.titleSmall)
-            HorizontalDivider()
-            TranslationSwitch("Gemini fallback", "Only if Papago fails. Sends the English draft to Gemini using your saved model and API keys.", fallback) {
-                fallback = it
-                prefs.edit().putBoolean(FoxKoreanFallback.PREF_KEY, it).apply()
-            }
-            Text(if (fallback) "Papago first → Gemini on failure" else "Papago only · No Gemini fallback",
-                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        SettingsCard("Direct multilingual translation", "Sinhala / Singlish / English → selected language") {
+            Text("Gemini · All 12 target languages", style = MaterialTheme.typography.titleSmall)
+            Text("One direct request. No intermediate English or automatic Papago request. Sir/Madam messages retain professional respect.",
+                style = MaterialTheme.typography.bodyMedium)
         }
 
         SettingsCard("Translation behavior") {
-            TranslationSwitch("One-tap translation", "English replaces the draft; Sinhala explains copied text. The selected language translates English independently; Korean uses Papago.", quickEnabled) {
+            TranslationSwitch("One-tap translation", "English replaces the draft; Sinhala explains copied text. The selected language translates the original draft directly with Gemini.", quickEnabled) {
                 quickEnabled = it; prefs.edit().putBoolean("wm_fast_one_tap_enabled", it).apply()
             }
         }

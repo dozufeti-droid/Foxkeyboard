@@ -881,19 +881,29 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
         requestSuggestionsForToken(token)
     }
 
-    private fun requestSuggestionsForToken(token: String) {
+    private fun requestSuggestionsForToken(requestedToken: String? = null) {
         suggestionJob?.cancel()
         val editor = currentInputConnection
         val info = currentInputEditorInfo
-        if (!suggestionsEnabled || !foxCanLearnFromEditor() || editor == null || info == null || token.isBlank() ||
-            keyboardSymbolsActive || !keyboardView.isLetterFaceVisible() || token.none { it.isLetter() }) {
+        if (!suggestionsEnabled || !foxCanLearnFromEditor() || editor == null || info == null ||
+            keyboardSymbolsActive || !keyboardView.isLetterFaceVisible() ||
+            (requestedToken != null && (requestedToken.isBlank() || requestedToken.none { it.isLetter() }))) {
             topBarController?.showNormal()
             return
         }
         // Coalesce rapid typing/deleting and render one complete suggestion row per lookup.
         suggestionJob = serviceScope.launch {
+            var token = requestedToken.orEmpty()
             try {
-                kotlinx.coroutines.delay(35L)
+                kotlinx.coroutines.delay(65L)
+                if (!isInputViewShown || currentInputEditorInfo !== info || currentInputConnection !== editor ||
+                    !foxCanLearnFromEditor() || keyboardSymbolsActive || !keyboardView.isLetterFaceVisible()) return@launch
+                if (requestedToken == null) token = editor.getTextBeforeCursor(50, 0)?.toString()
+                    ?.takeLastWhile { !it.isWhitespace() }.orEmpty()
+                if (token.isBlank() || token.none { it.isLetter() }) {
+                    topBarController?.showNormal()
+                    return@launch
+                }
                 val words = withContext(Dispatchers.IO) {
                     suggestionEngine?.let { engine ->
                         engine.initializeIfNeeded()
@@ -959,13 +969,9 @@ class InputMethodService : android.inputmethodservice.InputMethodService(),
 
         vibrate()
 
-        try {
-            val textBefore = currentInputConnection
-                ?.getTextBeforeCursor(50, 0)
-                ?.toString() ?: ""
-            val token = textBefore.takeLastWhile { !it.isWhitespace() }
-            requestSuggestionsForToken(token)
-        } catch (_: Throwable) {}
+        // Coalesce the editor read itself, not just the dictionary lookup.
+        // Rapid keystrokes should not block on an extra remote IPC per key.
+        requestSuggestionsForToken()
 
         checkAutoUnshift()
     }

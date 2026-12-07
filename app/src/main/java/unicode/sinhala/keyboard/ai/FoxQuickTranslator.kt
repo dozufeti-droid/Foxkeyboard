@@ -61,7 +61,7 @@ object FoxQuickTranslator {
         // FOX_SMART_GEMINI_V9: preserve all non-Gemini paths.
         if (provider == "Google Gemini" && model.removePrefix("models/") == "gemini-3.5-flash-lite") {
             return FoxGeminiSmart.translate(context, original, target, model,
-                instruction(target), messageWithSinglishHints(original), onPartial)
+                instructionForSource(target, original), messageWithSinglishHints(original), onPartial)
         }
         val key = ApiKeyStore(context).load(provider).orEmpty()
         require(key.isNotBlank()) { "Save an API key for $provider in AI Settings" }
@@ -99,7 +99,7 @@ object FoxQuickTranslator {
         return translated
     }
 
-    private fun messageWithSinglishHints(message: String): String {
+    internal fun messageWithSinglishHints(message: String): String {
         val clues = SinglishTranslationHints.notes(message)
         if (clues.isBlank()) return message
         return JSONObject().put("original_message", message)
@@ -204,6 +204,12 @@ object FoxQuickTranslator {
         """.trimIndent()
     }
 
+    private fun instructionForSource(target: String, text: String, strictSinhala: Boolean = false): String {
+        val base = instruction(target, strictSinhala)
+        return if (target == "en" && FoxLanguagePrompts.isProfessionalAddress(text))
+            base + "\n\n" + FoxLanguagePrompts.ENGLISH_PROFESSIONAL else base
+    }
+
     private fun maxTokens(text: String): Int = (text.length * 3).coerceIn(384, 4096)
 
     private fun requestMessage(text: String, strictSinhala: Boolean,
@@ -219,7 +225,7 @@ object FoxQuickTranslator {
         val body = JSONObject()
             .put("model", model)
             .put("messages", JSONArray()
-                .put(JSONObject().put("role", "system").put("content", instruction(target, strictSinhala)))
+                .put(JSONObject().put("role", "system").put("content", instructionForSource(target, text, strictSinhala)))
                 .put(JSONObject().put("role", "user").put("content",
                     requestMessage(text, strictSinhala, rejectedOutput))))
             .put("max_completion_tokens", maxTokens(text))
@@ -267,7 +273,7 @@ object FoxQuickTranslator {
         }
         val body = JSONObject()
             .put("systemInstruction", JSONObject().put("parts", JSONArray().put(
-                JSONObject().put("text", instruction(target, strictSinhala)))))
+                JSONObject().put("text", instructionForSource(target, text, strictSinhala)))))
             .put("contents", JSONArray().put(JSONObject().put("role", "user").put(
                 "parts", JSONArray().put(JSONObject().put("text",
                 requestMessage(text, strictSinhala, rejectedOutput))))))

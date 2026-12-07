@@ -274,8 +274,7 @@ private fun TranslationLanguageSheet(
                             Text(language.flag, style = MaterialTheme.typography.headlineSmall)
                             Column(Modifier.weight(1f)) {
                                 Text(language.label, style = MaterialTheme.typography.titleMedium)
-                                Text(if (active) "Selected" else if (language == FoxTargetLanguage.KOREAN)
-                                    "Papago" else "Gemini",
+                                Text(if (active) "Selected" else "Direct · Gemini",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }

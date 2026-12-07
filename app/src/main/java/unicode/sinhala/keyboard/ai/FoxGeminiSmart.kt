@@ -123,23 +123,23 @@ internal object FoxGeminiSmart {
      * New outgoing languages use one Gemini request, no speculative hedge,
      * no background translation and no retries on quota/network/output failure.
      * Backup credentials are eligible only after explicit authentication failure.
-     * Existing English/Sinhala/Korean paths above remain unchanged.
+     * Existing English and incoming Sinhala paths remain unchanged.
      */
     suspend fun translateNewLanguage(context: Context, original: String, language: FoxTargetLanguage): String {
-        require(language != FoxTargetLanguage.KOREAN) { "Korean uses Papago first" }
-        require(PapagoWire.isEnglishCandidate(original)) { "Translate to English first" }
+        require(original.isNotBlank() && original.length <= FoxQuickTranslator.MAX_AI_CHARS) { "Enter a message up to 2000 characters" }
         val c = context.applicationContext
         val model = c.getSharedPreferences("prefs", Context.MODE_PRIVATE)
             .getString("ai_model_Google Gemini", "").orEmpty().trim().removePrefix("models/")
         require(model.isNotBlank()) { "Set Model ID for Google Gemini in AI Settings" }
         require(model.matches(Regex("[A-Za-z0-9._-]+"))) { "Invalid Gemini Model ID" }
         val prompt = FoxLanguagePrompts.forLanguage(language)
+        val request = FoxQuickTranslator.messageWithSinglishHints(original)
         val cacheEnabled = c.getSharedPreferences("prefs", Context.MODE_PRIVATE)
             .getBoolean("fox_gemini_session_cache", false)
         val cachedKeys = if (cacheEnabled) loadKeys(c).toList() else null
         val keys = (cachedKeys?.asSequence() ?: loadKeys(c)).iterator()
         require(keys.hasNext()) { "Save an API key for Google Gemini in AI Settings" }
-        val cacheKey = cachedKeys?.let { keyForCache(model, language.code, original, prompt, original, it) }
+        val cacheKey = cachedKeys?.let { keyForCache(model, language.code, original, prompt, request, it) }
         if (cacheKey != null) getCached(cacheKey)?.let { return it }
         try {
             val answer = withTimeout(16_000L) {
@@ -150,9 +150,13 @@ internal object FoxGeminiSmart {
                     if ((invalidKeysUntil[fingerprint] ?: 0L) > android.os.SystemClock.elapsedRealtime()) continue
                     try {
                         if (!FoxGeminiUsage.reserve(c, key.slot)) throw Failure(Fault.LOCAL_LIMIT, "Gemini local request limit; retry later")
-                        val raw = network(key.value, model, language.code, prompt, original, false, false) { ms -> FoxGeminiUsage.block(ms) }
+                        val raw = network(key.value, model, language.code, prompt, request, false, false) { ms -> FoxGeminiUsage.block(ms) }
                         if (!FoxLanguagePrompts.validOutput(language, original, raw))
                             throw Failure(Fault.OUTPUT, "Invalid translation language or output")
+                        if (language == FoxTargetLanguage.KOREAN &&
+                            (SinglishTranslationHints.hasContradictoryIdiom(original, "", raw) ||
+                                SinglishTranslationHints.hasContradictoryPronoun(original, "", raw)))
+                            throw Failure(Fault.OUTPUT, "Translation meaning conflict")
                         FoxGeminiUsage.success(c, key.slot)
                         return@withTimeout raw.trim()
                     } catch (e: Failure) {
