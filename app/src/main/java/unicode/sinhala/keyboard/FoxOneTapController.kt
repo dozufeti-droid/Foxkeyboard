@@ -202,7 +202,7 @@ class FoxOneTapController(
                             throw CancellationException("Target changed")
                         if (language == FoxTargetLanguage.KOREAN && PapagoTranslationProvider.selected(context)) {
                             val english = FoxQuickTranslator.translate(context, text, "en")
-                            PapagoTranslationProvider.translateEnglish(context, english, FoxLanguagePrompts.isProfessionalAddress(text))
+                            PapagoTranslationProvider.translateEnglish(english)
                         } else FoxGeminiSmart.translateNewLanguage(context, text, language)
                     }
                     if (!stillActive()) return@launch
