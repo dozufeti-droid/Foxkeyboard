@@ -21,6 +21,7 @@ import unicode.sinhala.keyboard.ai.PapagoWire
 import unicode.sinhala.keyboard.ai.PapagoTranslationProvider
 import unicode.sinhala.keyboard.ai.PapagoHttpException
 import unicode.sinhala.keyboard.ai.FoxKoreanFallback
+import unicode.sinhala.keyboard.ai.FoxLanguagePrompts
 import unicode.sinhala.keyboard.ai.FoxTargetLanguage
 import unicode.sinhala.keyboard.ai.FoxGeminiSmart
 import unicode.sinhala.keyboard.ai.SinhalaScriptException
@@ -132,7 +133,7 @@ class FoxOneTapController(
                 throw e
             } catch (e: Exception) {
                 if (currentInfo() !== info || currentEditor() !== editor) return@launch
-                row.text = "$flag Retry"
+                row.text = errorLabel(flag, e)
                 Toast.makeText(context, errorLabel(flag, e), Toast.LENGTH_LONG).show()
             }
         }
@@ -199,7 +200,10 @@ class FoxOneTapController(
                     val translated = withContext(Dispatchers.IO) {
                         if (FoxTargetLanguage.selected(context) != language)
                             throw CancellationException("Target changed")
-                        FoxGeminiSmart.translateNewLanguage(context, text, language)
+                        if (language == FoxTargetLanguage.KOREAN && PapagoTranslationProvider.selected(context)) {
+                            val english = FoxQuickTranslator.translate(context, text, "en")
+                            PapagoTranslationProvider.translateEnglish(context, english, FoxLanguagePrompts.isProfessionalAddress(text))
+                        } else FoxGeminiSmart.translateNewLanguage(context, text, language)
                     }
                     if (!stillActive()) return@launch
                     if (koreanDraft(editor) != draft || !editor.finishComposingText() ||
@@ -241,7 +245,7 @@ class FoxOneTapController(
                     throw e
                 } catch (e: Exception) {
                     if (!stillActive()) return@launch
-                    row.text = "$flag Retry"
+                    row.text = errorLabel(flag, e)
                     Toast.makeText(context, errorLabel(flag, e), Toast.LENGTH_LONG).show()
                 }
             }
@@ -269,7 +273,7 @@ class FoxOneTapController(
         } catch (_: Exception) { null }
         if (copied.isNullOrBlank()) {
             panel.visibility = View.VISIBLE
-            output.text = "Copy a Korean or English message first."
+            output.text = "Copy a message in any language first."
             button.text = "🇱🇰 Sinhala Translate"
             return
         }
@@ -341,10 +345,12 @@ class FoxOneTapController(
         return when {
             error is SinhalaScriptException ->
                 "🇱🇰 AI returned mixed-language text twice. Original kept; retry."
-            message.contains("local request limit", ignoreCase = true) -> "$flag Local quota/cooldown; retry later"
+            message.contains("local request limit", ignoreCase = true) -> "$flag API cooldown; retry later"
             message.contains("invalid writing systems", ignoreCase = true) -> "$flag Sinhala correction unsuccessful; original kept"
             message.contains("connection timed out", ignoreCase = true) -> "$flag Connection timed out; retry"
-            message.contains("429") -> "$flag AI rate limit; retry later"
+            message.contains("429") -> "$flag API rate limit; retry later"
+            message.contains("Invalid translation language", ignoreCase = true) -> "$flag Invalid translation output; retry"
+            message.contains("Papago HTTP") -> "$flag ${message.take(60)}"
             message.contains("HTTP 401") || message.contains("HTTP 403") ->
                 "$flag API key or permissions rejected; check AI Settings"
             message.contains("HTTP 404") ->

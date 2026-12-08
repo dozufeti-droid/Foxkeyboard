@@ -97,14 +97,14 @@ internal fun FoxGeminiSmartControls(model: String) {
     Text("Gemini Smart One-tap", style = MaterialTheme.typography.titleMedium)
     if (!smartModel) Text("Set Model ID above to gemini-3.5-flash-lite to enable the Smart engine. Other models use the existing primary-key engine.")
     Text("Backups are for invalid credentials, not quota or policy restrictions.")
-    Text("Local attempts: ${stats.minute} / ${FoxSmartRules.RPM} last 60 sec · ${stats.daily} / ${FoxSmartRules.RPD} today")
-    Text("Estimated local daily headroom: ${(FoxSmartRules.RPD - stats.daily).coerceAtLeast(0)} · Pacific midnight reset")
+    Text("Local attempts: ${stats.minute} last 60 sec · ${stats.daily} today")
+    Text("No fixed app request cap · Google API limits apply")
     if (stats.blockedMs > 0) Text("Quota cooldown: ${(stats.blockedMs + 999) / 1000}s")
     Text("Counts include reserved/cancelled one-tap attempts. Other apps and settings tests are not counted. Check AI Studio for actual quota.")
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Fast hedge", style = MaterialTheme.typography.titleSmall)
-            Text("Same key, when slow and quota allows", style = MaterialTheme.typography.bodySmall)
+            Text("Same key when slow; server cooldown respected", style = MaterialTheme.typography.bodySmall)
         }
         Switch(checked = hedge, onCheckedChange = {
             hedge = it; prefs.edit().putBoolean("fox_gemini_speed_hedge", it).apply()

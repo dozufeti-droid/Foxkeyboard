@@ -52,6 +52,10 @@ fun AiSettingsScreen() {
     val prefs = remember(context) { context.getSharedPreferences("prefs", Context.MODE_PRIVATE) }
     val provider = "Google Gemini"
     var model by remember { mutableStateOf(prefs.getString("ai_model_$provider", "") ?: "") }
+    var papagoEnabled by remember { mutableStateOf(unicode.sinhala.keyboard.ai.PapagoTranslationProvider.selected(context)) }
+    var papagoId by remember { mutableStateOf("") }
+    var papagoSecret by remember { mutableStateOf("") }
+    var papagoStatus by remember { mutableStateOf("") }
     var quickEnabled by remember { mutableStateOf(prefs.getBoolean("wm_fast_one_tap_enabled", true)) }
     var offlineStatus by remember { mutableStateOf("") }
     var downloading by remember { mutableStateOf(false) }
@@ -93,12 +97,28 @@ fun AiSettingsScreen() {
 
         SettingsCard("Direct multilingual translation", "Sinhala / Singlish / English → selected language") {
             Text("Gemini · All 42 target languages", style = MaterialTheme.typography.titleSmall)
-            Text("One direct request. No intermediate English or automatic Papago request. Sir/Madam messages retain professional respect.",
+            Text("Direct Gemini translation by default. Papago is optional for Korean only. Sir/Madam messages retain professional respect.",
                 style = MaterialTheme.typography.bodyMedium)
         }
 
+        SettingsCard("Korean translation provider", "Gemini or official NAVER Cloud Papago; other languages always use Gemini.") {
+            TranslationSwitch("Use Papago for Korean", "Gemini prepares English for Papago Korean translation. No automatic provider switching.", papagoEnabled) {
+                papagoEnabled = it; prefs.edit().putBoolean(unicode.sinhala.keyboard.ai.PapagoTranslationProvider.PREF_KEY, it).apply()
+            }
+            OutlinedTextField(value = papagoId, onValueChange = { papagoId = it }, label = { Text("Papago Client ID") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = papagoSecret, onValueChange = { papagoSecret = it }, label = { Text("Papago Client Secret") }, singleLine = true, modifier = Modifier.fillMaxWidth(), visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+            Button(enabled = papagoId.isNotBlank() && papagoSecret.isNotBlank(), onClick = {
+                try {
+                    val store = unicode.sinhala.keyboard.ai.ApiKeyStore(context)
+                    store.save("Papago Client ID", papagoId); store.save("Papago Client Secret", papagoSecret)
+                    papagoId = ""; papagoSecret = ""; papagoStatus = "Credentials saved securely."
+                } catch (_: Exception) { papagoStatus = "Unable to save credentials." }
+            }) { Text("Save Papago credentials") }
+            if (papagoStatus.isNotBlank()) Text(papagoStatus, style = MaterialTheme.typography.bodySmall)
+        }
+
         SettingsCard("Translation behavior") {
-            TranslationSwitch("One-tap translation", "English replaces the draft; Sinhala explains copied text. The selected language translates the original draft directly with Gemini.", quickEnabled) {
+            TranslationSwitch("One-tap translation", "English replaces the draft; Sinhala explains copied text. The selected language uses Gemini directly, or Papago when Korean is selected and enabled.", quickEnabled) {
                 quickEnabled = it; prefs.edit().putBoolean("wm_fast_one_tap_enabled", it).apply()
             }
         }

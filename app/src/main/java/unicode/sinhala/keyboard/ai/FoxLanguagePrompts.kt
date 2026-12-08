@@ -6,7 +6,7 @@ internal object FoxLanguagePrompts {
 
     fun isProfessionalAddress(source: String): Boolean = professionalAddress.containsMatchIn(source)
 
-    const val ENGLISH_PROFESSIONAL = "The opening Sir or Madam is a respectful professional address to a senior person. Maintain polite professional English throughout, preserve the address naturally, and use courteous requests. Do not invent names, job titles, greetings or closings."
+    const val ENGLISH_PROFESSIONAL = "The opening Sir or Madam (සර්, මැඩම්) addresses a senior person. Use natural respectful professional English throughout, preserving every Sinhala idea, nuance, intention and level of certainty. Use courteous requests, not commands. Do not invent names, titles, greetings, closings or extra facts."
 
     fun forLanguage(language: FoxTargetLanguage): String = when (language) {
         FoxTargetLanguage.KOREAN -> """
@@ -40,7 +40,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use native South Korean speech levels consistently. For respectful professional messages use natural 합니다체 or appropriate 해요체, honorific verbs and titles only when supported. Render direct Sir or Madam address idiomatically without inventing a rank such as company president; 선생님 or a known title may fit context. Use 반말 only for clearly close relationships. Avoid unnecessary pronouns, literal English syntax and gender assumptions.
             
@@ -81,7 +81,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use natural Japanese syntax, particles and omitted subjects. For respectful professional messages use です・ます and appropriate 尊敬語 or 謙譲語; use a known name/title plus 様 only when justified. Do not invent a name, rank or excessive ceremony. Use casual Japanese only when supported. Preserve requests, apologies and emotional nuance.
             
@@ -122,7 +122,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use contemporary Israeli Hebrew, not literary or biblical phrasing. Professional requests must sound courteous and respectful, with appropriate אדוני or גברתי for explicit address when natural. Use supported gender and number; prefer neutral formulations when ambiguous. Preserve identifiers and numbers in logical Unicode order, without reversing text or inserting bidi control characters.
             
@@ -163,7 +163,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use standard Romanian, correct diacritics (ă â î ș ț), articles, case and agreement. Professional address uses dumneavoastră and appropriate Domnule or Doamnă, with consistent respectful agreement; use tu only with clear familiarity. Avoid literal or bureaucratic phrasing.
             
@@ -204,7 +204,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use natural Polish cases, aspect, declension and diacritics. Professional address uses Pan/Pani and correct third-person respectful agreement; Szanowny Panie or Szanowna Pani may fit a formal salutation. Do not infer unsupported gender or titles. Use familiar forms only when justified.
             
@@ -245,7 +245,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use standard Italian as used in Italy, natural verb moods, articles and clitics. Professional address uses Lei, with Signore/Signora or Gentile Signore/Gentile Signora where suitable. Use tu only for familiar relationships. Distinguish Stammi bene (take care) from Ci sentiamo (talk later); preserve the actual intention and avoid artificial ceremony.
             
@@ -286,7 +286,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use natural standard German, accurate cases, verb placement and capitalization. Professional address uses Sie, Ihnen and Ihr consistently; use an appropriate formal salutation when the source addresses Sir/Madam, without inventing names or titles. Use du only for supported familiarity. Keep requests courteous, clear and non-bureaucratic.
             
@@ -327,7 +327,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use natural contemporary French in France, accurate agreement, elision and syntax. Professional messages use vous and appropriate Monsieur/Madame, with respectful requests such as pourriez-vous when the source supports them. Use tu only for familiar relationships. Do not add elaborate salutations or closings absent from the original.
             
@@ -368,7 +368,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use contemporary Czech, correct cases, vocative, aspect, gender agreement and diacritics. Professional address uses vy and appropriate pane/paní or Vážený pane/Vážená paní as context warrants. Use ty only with supported familiarity. Keep word order idiomatic.
             
@@ -409,7 +409,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use standard Hungarian, natural word order, correct suffixes, vowel harmony and definite/indefinite conjugation. Professional address uses appropriate Ön and respectful forms, Uram/Asszonyom or a suitable formal salutation when explicitly addressed. Use te only when supported. Avoid needless pronouns and invented titles.
             
@@ -450,7 +450,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use standard Croatian as used in Croatia, correct cases, vocative, aspect and diacritics. Professional address uses Vi and appropriate gospodine/gospođo or Poštovani/Poštovana when suited to the source. Use ti only for familiarity. Preserve warmth and clear requests.
             
@@ -491,7 +491,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use contemporary Spanish as used in Spain, correct tenses, moods, agreement and pronoun placement. Professional address uses usted and appropriate señor/señora; use tú only for supported familiarity. Avoid regional slang, unnecessary formality and additions to the source.
             
@@ -533,7 +533,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use contemporary mainland Mandarin written in simplified Chinese characters. Use natural word order, aspect particles, classifiers and context-appropriate sentence-final particles. For professional address use 您 and appropriate 先生/女士 or an established title only when supported; use 你 for familiar relationships. Avoid inventing titles such as 老板 or 老师, unnecessary pronouns and overly formal written idioms.
             
@@ -574,7 +574,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use contemporary Taiwanese Mandarin written in traditional Chinese characters, with natural Taiwan vocabulary and usage. Use appropriate classifiers, aspect particles and conversational sentence endings. For professional messages use 您 and appropriate 先生/女士 or a known title; use 你 for familiar address. Do not substitute mainland simplified spellings, invent titles or add elaborate ceremonial wording.
             
@@ -615,7 +615,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use clear contemporary Sri Lankan Tamil that is understandable across Tamil-speaking communities. Write in Tamil script, not romanization. Use நீ for clearly familiar address and நீங்கள் with respectful verb agreement for professional messages; ஐயா/அம்மையார் or a natural respectful address may be appropriate when explicitly addressed. Preserve tense, person, case suffixes and negation; avoid literary Tamil, unnecessary English loans and invented gender or rank.
             
@@ -656,7 +656,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use contemporary Hindi in Devanagari script, natural postpositions, verb agreement, aspect and everyday idiom. Professional messages use आप with respectful verb forms and appropriate सर/मैडम or a culturally natural address when explicit. Use तुम or तू only when the relationship clearly supports that degree of familiarity. Avoid unsupported gender, excessive Sanskritized vocabulary and artificial literal phrasing.
             
@@ -697,7 +697,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use contemporary standard Bengali as used in Bangladesh, written in Bengali script. Preserve natural classifiers, verb tense, negation and politeness agreement. Professional messages use আপনি and appropriate স্যার/ম্যাডাম when explicitly addressing a senior person; use তুমি for familiar relationships and তুই only where clearly warranted. Avoid needlessly literary wording and invented titles.
             
@@ -738,7 +738,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use natural contemporary Pakistani Urdu in its Perso-Arabic script, with appropriate postpositions, aspect and agreement. Professional messages use آپ and respectful verb forms, with سر/میڈم or جناب when appropriate to explicit address. Use تم for familiarity and تو only when clearly supported. Avoid guessing gender, excessively ornate Persianized vocabulary, romanized Urdu and reversed RTL text.
             
@@ -779,7 +779,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use contemporary standard Nepali in Devanagari, with natural postpositions, aspect and honorific verb agreement. Professional messages use तपाईं or appropriate उच्च honorific forms, with सर/म्याडम when explicitly addressed. Use तिमी for familiarity; तँ only for strongly supported intimacy or tone. Do not invent gender, rank or excessive ceremonial language.
             
@@ -820,7 +820,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use clear, contemporary Modern Standard Arabic suitable for communication across Arabic-speaking countries, not an invented regional dialect. Professional requests use courteous natural wording such as هل يمكنكم where appropriate, and سيدي/سيدتي or a culturally suitable form when explicitly addressed. Preserve supported gender, number, tense and negation; prefer neutral restructuring when gender is unknown. Keep identifiers and digits in logical Unicode order, never reverse text or insert bidi overrides.
             
@@ -861,7 +861,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use contemporary Iranian Persian in Persian script, with natural ezafe constructions, verb forms and colloquial or professional syntax as appropriate. Professional address uses شما and respectful phrasing, with آقا/خانم or a suitable explicit salutation when warranted. Use تو for familiar relationships. Preserve Persian orthography, including natural half-spaces where appropriate, and avoid inventing names or gender. Keep text in logical RTL order.
             
@@ -902,7 +902,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use natural contemporary Russian in Cyrillic, correct cases, verbal aspect, tense and agreement. Professional messages use вы with respectful phrasing (Вы may be appropriate in personal formal correspondence); render explicit Sir/Madam address naturally without inventing a name or job title. Use ты only for supported familiarity. Prefer gender-neutral restructuring when gender is unknown and avoid bureaucratic or archaic expressions.
             
@@ -943,7 +943,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use contemporary standard Ukrainian in Cyrillic with correct Ukrainian vocabulary, vocative, cases, aspect and agreement. Professional messages use ви/Ви as appropriate and пане/пані for supported explicit address, without inventing names or titles. Use ти for supported familiarity. Avoid Russian calques, unsupported gender and excessive formality.
             
@@ -984,7 +984,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use contemporary Brazilian Portuguese with natural syntax, verb moods, pronoun placement, contractions and agreement. Professional requests use polite phrasing and o senhor/a senhora when appropriate to explicit respectful address; use você or other familiar forms naturally when supported. Do not assume intimacy, gender or rank. Avoid European Portuguese-specific vocabulary and exaggerated regional slang.
             
@@ -1025,7 +1025,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use contemporary standard Turkish, natural suffixes, vowel harmony, word order and evidential distinctions only when supported by the source. Professional address uses siz and appropriate efendim or a known title; use Bey/Hanım with a known name when justified. Use sen only for familiarity. Preserve tense, polarity and uncertainty, and avoid guessing gender or adding titles.
             
@@ -1066,7 +1066,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use contemporary standard Vietnamese with correct tone marks, classifiers, aspect markers and natural word order. Choose relational pronouns and forms of address from evidence about age, status and relationships; when uncertain, prefer respectful neutral phrasing or omit the pronoun naturally. Professional messages use courteous requests and appropriate ông/bà or anh/chị only when justified. Do not assume age or gender or convert every message into a formal letter.
             
@@ -1107,7 +1107,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use natural contemporary Thai in Thai script, correct particles, classifiers and idiomatic word order. Professional requests use courteous language, appropriate คุณ or a known respectful title and polite particles ครับ/ค่ะ/คะ when speaker gender and sentence type are supported; otherwise use neutral polite phrasing. Use casual language only for familiar relationships. Do not invent gender, age or social rank.
             
@@ -1148,7 +1148,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use contemporary standard Indonesian with natural affixes, reduplication, aspect markers and word order. Professional messages use courteous requests and appropriate Bapak/Ibu or Anda where context supports them; use saya in respectful contexts and aku/kamu only for supported familiarity. Avoid Malaysian-specific vocabulary, forced formality and invented titles.
             
@@ -1189,7 +1189,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use contemporary standard Malaysian Malay in Rumi script, with natural affixes, particles, pronouns and word order. Professional messages use saya and appropriate Tuan/Puan or encik/cik according to explicit address and context; choose awak, kamu or other familiar forms only where supported. Avoid Indonesian-specific wording, exaggerated honorifics and invented titles.
             
@@ -1230,7 +1230,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use natural contemporary Filipino (Tagalog-based), with appropriate markers, verb aspect, focus and natural word order. Professional messages use po/opo where idiomatic, respectful kayo and appropriate Sir/Ma’am or Ginoo/Ginang if suitable to explicit address. Use ikaw/ka only in supported familiar contexts. Preserve normal technical loanwords without unnecessary Taglish, and do not invent kinship, age or status.
             
@@ -1271,7 +1271,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use contemporary standard Dutch as used in the Netherlands, with natural word order, separable verbs, articles and agreement. Professional address uses u and appropriate meneer/mevrouw or a suitable formal salutation when explicitly addressed. Use je/jij only for supported familiarity. Avoid literal word order, unnecessary Anglicisms and stiff bureaucratic prose.
             
@@ -1312,7 +1312,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use contemporary Modern Greek in Greek script with correct accent marks, cases, agreement and aspect. Professional messages use εσείς and respectful verb agreement, with κύριε/κυρία as appropriate to explicit address. Use εσύ only for familiar relationships. Preserve ambiguity, avoid archaic Katharevousa wording and do not invent titles or gender.
             
@@ -1353,7 +1353,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use contemporary standard Swedish, natural word order, definite forms, agreement and idioms. Professional messages should be clear, courteous and respectful; modern Swedish commonly uses du even in professional settings, while a formal salutation or title is used only where natural and supported. Do not mechanically impose ni or translate Sir/Madam into archaic address. Preserve the explicit respect without inventing names or rank.
             
@@ -1394,7 +1394,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use contemporary Norwegian Bokmål, not Nynorsk, with natural verb placement, definite forms and idiomatic wording. Professional messages use courteous requests and context-appropriate respectful address; du is normal in many professional settings, whereas De is unusual and must not be forced. Render explicit Sir/Madam address naturally without adding invented titles or stiff ceremonial phrasing.
             
@@ -1435,7 +1435,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use contemporary standard Danish with natural verb placement, definite forms and conversational idioms. Professional messages use clear courteous requests and suitable respectful address; du is common in modern workplace communication, and De should be used only when truly appropriate. Preserve the explicit senior-person respect without inventing names, titles or old-fashioned expressions.
             
@@ -1476,7 +1476,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use contemporary standard Finnish with natural cases, vowel harmony, person agreement and idiomatic word order. Professional messages use respectful phrasing, suitable te forms when warranted and appropriate herra/rouva only where explicit address naturally calls for them. Use sinä for supported familiarity; prefer gender-neutral constructions and avoid stiff literal phrasing or invented titles.
             
@@ -1517,7 +1517,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use contemporary standard Bulgarian in Cyrillic, with natural definite articles, aspect, clitics and agreement. Professional messages use Вие/Ви where appropriate and господине/госпожо for explicit respectful address. Use ти only for supported familiarity. Avoid Russian calques, unsupported gender and exaggerated formality.
             
@@ -1558,7 +1558,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use contemporary standard Slovak with accurate cases, aspect, agreement, diacritics and idiomatic word order. Professional messages use vy/Vy and appropriate pán/pani or a natural formal salutation when explicitly addressing a senior person. Use ty only for supported familiarity. Avoid Czech substitutions, unsupported gender and artificial ceremonial language.
             
@@ -1599,7 +1599,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use contemporary standard Serbian as used in Serbia, written in Latin script with Serbian diacritics and natural Ekavian usage. Preserve cases, vocative, aspect and agreement. Professional messages use Vi and appropriate gospodine/gospođo or Poštovani/Poštovana when suitable. Use ti only for supported familiarity. Do not invent gender, titles or Cyrillic output unless an unchanged quoted identifier requires it.
             
@@ -1640,7 +1640,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use contemporary standard Burmese in Unicode Myanmar script, not Zawgyi or romanization. Use natural particles, classifiers, omitted subjects and relationship-sensitive pronouns. Professional messages use courteous requests and appropriate respectful particles such as ပါ/ခင်ဗျာ/ရှင် where context supports them; use a neutral polite formulation when speaker or recipient identity is unclear. Do not invent age, gender, kinship or rank.
             
@@ -1681,7 +1681,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use contemporary standard Cambodian Khmer in Khmer script, with natural particles, pronouns and word order. Professional messages use polite requests and appropriate លោក/លោកស្រី when explicitly addressing a senior person and context supports the form. Use familiar pronouns only where the relationship is clear. Avoid inventing age, rank or gender and avoid archaic literary constructions.
             
@@ -1722,7 +1722,7 @@ internal object FoxLanguagePrompts {
             
             If the input contains original_message and meaning_clues_not_to_translate, translate only original_message. Use the clues as contextual guidance, never as a substitute for the actual meaning.
             
-            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use culturally appropriate formal address, honorifics and respectful requests consistently. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
+            When the message begins with සර්, මැඩම්, sir, madam, ser, madam or ma'am as an address (including a following comma or colon), treat the entire message as a respectful professional message to a senior person. Use the target culture’s natural senior-facing professional register throughout, including appropriate honorifics, formal pronouns and verb endings where applicable. Preserve every Sinhala idea, emotional nuance, request, negation and degree of certainty. Do not invent a job title, gender, greeting or closing; do not convert a request into a demand or exaggerate deference.
             
             Use contemporary standard East African Kiswahili, natural noun-class agreement, tense and aspect markers, object prefixes and polite requests. Professional messages use respectful wording and appropriate Bwana/Bi only when explicit address and context justify it; use neutral respectful phrasing when identity is unknown. Preserve the speaker’s intention, avoid forced regional slang and do not add titles or kinship.
             

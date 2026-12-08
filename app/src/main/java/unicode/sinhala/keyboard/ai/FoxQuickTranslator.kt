@@ -121,7 +121,7 @@ object FoxQuickTranslator {
                 Sinhala meanings must not contain foreign letters. Original Korean/English words are valid ONLY on the left of vocabulary dashes; never remove those words. Other foreign writing systems are invalid.
             """.trimIndent() else ""
             return """
-                You explain copied Korean or English chat messages in clear,
+                You explain copied messages in any language in clear,
                 natural Sri Lankan Sinhala. Respond in this exact compact format:
 
                 තේරුම:

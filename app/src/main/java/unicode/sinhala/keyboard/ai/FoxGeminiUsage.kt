@@ -23,9 +23,8 @@ internal object FoxGeminiUsage {
     }
     @Synchronized fun reserve(c: Context, slot: Int, optional: Boolean = false): Boolean {
         val s = snapshot(c)
-        if (s.blockedMs > 0 || s.minute >= FoxSmartRules.RPM || s.daily >= FoxSmartRules.RPD) return false
-        // Preserve headroom for interactive taps, never use a second credential to evade limits.
-        if (optional && (s.minute >= 9 || s.daily >= 400)) return false
+        // Count attempts for diagnostics only; respect server-directed cooldown.
+        if (s.blockedMs > 0) return false
         val p = prefs(c); val d = day(c); val now = System.currentTimeMillis()
         val count = p.getInt("$d.attempt.$slot", 0)
         val e = p.edit().putInt("$d.attempt.$slot", count + 1)
